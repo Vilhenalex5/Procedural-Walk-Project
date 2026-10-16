@@ -1,0 +1,89 @@
+
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+[RequireComponent(typeof(CharacterController))]
+public class PlayerMovement : MonoBehaviour
+{
+    [Header("Input")]
+    [SerializeField] private InputActionReference _moveAction;
+
+    [Header("Movement")]
+    [SerializeField] private float _moveSpeed;
+    [SerializeField] private float _rotationSpeed;
+    [SerializeField] private float _gravity;
+
+    [Header("References")]
+    [SerializeField] private Transform _cameraTransform;
+    [SerializeField] private Animator _animator;
+
+    private CharacterController _controller;
+    private float _verticalVelocity;
+
+    private void Awake()
+    {
+        _controller = GetComponent<CharacterController>();
+
+    }
+
+    private void OnEnable()
+    {
+        _moveAction.action.Enable();
+    }
+
+    private void OnDisable()
+    {
+       _moveAction.action.Disable();
+    }
+
+    private void Update()
+    {
+        Vector2 input = _moveAction.action.ReadValue<Vector2>();
+
+        input = Vector2.ClampMagnitude(input, 1f);
+
+        Vector3 moveDirection = new Vector3(input.x, 0f, input.y);
+
+        if (_cameraTransform != null)
+        {
+            Vector3 forward = _cameraTransform.forward;
+            Vector3 right = _cameraTransform.right;
+
+            forward.y = 0f;
+            right.y = 0f;
+
+            forward.Normalize();
+            right.Normalize();
+
+            moveDirection = forward * input.y + right * input.x;
+
+            // Rotate towards camera direction, not movement direction.
+            if (forward.sqrMagnitude > 0.001f && moveDirection.magnitude != 0)
+            {
+                Quaternion targetRotation = Quaternion.LookRotation(forward);
+
+                transform.rotation = Quaternion.Slerp( transform.rotation, targetRotation, _rotationSpeed * Time.deltaTime);
+            }
+        }
+
+        moveDirection = Vector3.ClampMagnitude(moveDirection, 1f);
+
+        if (_controller.isGrounded && _verticalVelocity < 0f)
+        {
+
+            _verticalVelocity = -2f;
+        }
+
+        _verticalVelocity += _gravity * Time.deltaTime;
+
+        Vector3 velocity = moveDirection * _moveSpeed;
+        velocity.y = _verticalVelocity;
+
+        _controller.Move(velocity * Time.deltaTime);
+
+        if (_animator != null)
+        {
+            _animator.SetFloat("Speed", moveDirection.magnitude, 0.1f,Time.deltaTime);
+        }
+    }
+}
