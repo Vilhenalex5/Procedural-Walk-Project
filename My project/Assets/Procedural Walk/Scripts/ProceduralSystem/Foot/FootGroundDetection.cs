@@ -81,7 +81,6 @@ public class FootGroundDetection : MonoBehaviour
             if (footData._isOnGround)
             {
                 Debug.DrawRay(hit.point, hit.normal * 0.25f, Color.green);
-                Debug.Log($"Ground detected for {footData._footTransform.name} at position {hit.point}");
             }
         }
         return footData._isOnGround;

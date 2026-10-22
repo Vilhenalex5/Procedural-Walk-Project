@@ -366,9 +366,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Animation.Rigging::UnityEngine.Animations.Rigging.RigBuilder
   m_RigLayers:
-  - m_Rig: {fileID: 1844344876}
-    m_Active: 1
   - m_Rig: {fileID: 1504377904}
+    m_Active: 1
+  - m_Rig: {fileID: 1844344876}
     m_Active: 1
   m_Effectors: []
 --- !u!114 &321811217
@@ -425,6 +425,10 @@ MonoBehaviour:
   _footHeightOffset: 0.1
   _maxCorrection: 0.5
   _positionBlendSpeed: 10
+  _hipsTarget: {fileID: 2013081827}
+  _hipsHeightOffset: 0.1
+  _hipsBlendSpeed: 10
+  _maxHipsCorrection: 1
 --- !u!4 &381270362 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8255111157037086696, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
@@ -606,7 +610,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c10bdb03db33fb148b858a4a3b646cea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Animation.Rigging::UnityEngine.Animations.Rigging.MultiPositionConstraint
-  m_Weight: 1
+  m_Weight: 0.5
   m_Data:
     m_ConstrainedObject: {fileID: 260257403}
     m_SourceObjects:
@@ -722,7 +726,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aeda7bfbf984f2a4da5ab4b8967b115d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Animation.Rigging::UnityEngine.Animations.Rigging.TwoBoneIKConstraint
-  m_Weight: 1
+  m_Weight: 0.8
   m_Data:
     m_Root: {fileID: 752534734}
     m_Mid: {fileID: 427396605}
@@ -1375,7 +1379,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aeda7bfbf984f2a4da5ab4b8967b115d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Animation.Rigging::UnityEngine.Animations.Rigging.TwoBoneIKConstraint
-  m_Weight: 1
+  m_Weight: 0.8
   m_Data:
     m_Root: {fileID: 732843374}
     m_Mid: {fileID: 28606030}
@@ -1831,6 +1835,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
       propertyPath: m_Name
       value: Player
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
       propertyPath: m_Controller
