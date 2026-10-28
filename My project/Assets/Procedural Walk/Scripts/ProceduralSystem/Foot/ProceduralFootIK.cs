@@ -19,19 +19,24 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private Transform _rightFootTarget;
 
     [Header("Foot Placement Settings")]
-    [SerializeField] private float _footHeightOffset = 0.1f;
-    [SerializeField] private float _maxCorrection = 0.0f;
-    [SerializeField] private float _positionBlendSpeed = 10f;
+    [SerializeField] private float _footHeightOffset;
+    [SerializeField] private float _maxCorrection;
+    [SerializeField] private float _positionBlendSpeed;
+
+    [Header("Foot Rotation Settings")]
+    [SerializeField] private float _footRotationSpeed;
+    private Quaternion _leftInitialRotation;
+    private Quaternion _rightInitialRotation;
+
 
     [Header("Leg Reach Settings")]
     [SerializeField, Range(0.8f, 1f)] private float _maxLegExtension;
 
     [Header("Hips Settings")]
     [SerializeField] private Transform _hipsTarget;
-    [SerializeField] private float _hipsHeightOffset = 0.1f;
-    [SerializeField] private float _hipsBlendSpeed = 10f;
-    [SerializeField] private float _maxHipsCorrection = 0.5f;
-    [SerializeField] private float _additionalHipsOffset = 0.15f;
+    [SerializeField] private float _hipsHeightOffset;
+    [SerializeField] private float _hipsBlendSpeed;
+    [SerializeField] private float _maxHipsCorrection;
     private Vector3 _initialHipsPosition;
     private float _currentHipsHeightOffsetf;
 
@@ -50,10 +55,17 @@ public class ProceduralFootIK : MonoBehaviour
     {
         _footGroundDetection = GetComponent<FootGroundDetection>();
     }
+
+
     private void Start()
     {
         _initialHipsPosition = _hipsTarget.localPosition;
+
+
+        _leftInitialRotation = Quaternion.Inverse(transform.rotation) * _leftFootTarget.rotation;
+        _rightInitialRotation = Quaternion.Inverse(transform.rotation) * _rightFootTarget.rotation;
     }
+
     private void LateUpdate()
     {
         if (_enableFootPositioning)
@@ -61,10 +73,15 @@ public class ProceduralFootIK : MonoBehaviour
             UpdateFootPosition(_footGroundDetection.LeftFoot,_leftFootIK,_leftFootTarget);
 
             UpdateFootPosition( _footGroundDetection.RightFoot,_rightFootIK,_rightFootTarget);
+
+            UpdateFootRotation(_footGroundDetection.LeftFoot, _leftFootTarget, _leftInitialRotation);
+            UpdateFootRotation(_footGroundDetection.RightFoot, _rightFootTarget, _rightInitialRotation);
         }
 
         UpdateHipsPosition();
     }
+
+
     #region Foot
     private void UpdateFootPosition(FootGroundDetection.FootData footData, TwoBoneIKConstraint footIK, Transform footTarget)
     {
@@ -82,17 +99,26 @@ public class ProceduralFootIK : MonoBehaviour
 
         footTarget.position = targetedPosition;
 
-        // Green: desired foot target position.
-        Debug.DrawRay(targetedPosition, Vector3.up * 0.2f, Color.green);
-
-        // Yellow: distance between the actual foot and its target.
-        Debug.DrawLine(
-            footData._footTransform.position,
-            footTarget.position,
-            Color.yellow
-        );
-
     }
+
+    private void UpdateFootRotation(FootGroundDetection.FootData footData,Transform footTarget,Quaternion initialRotation)
+    {
+        if (!footData._isOnGround || footData._state != FootGroundDetection.FootState.Standing) return;
+
+        Vector3 groundNormal = footData._groundHit.normal;
+
+        Quaternion playerRotation =transform.rotation * initialRotation;
+
+        Quaternion terrainCorrection =Quaternion.FromToRotation(Vector3.up, groundNormal);
+
+        Quaternion targetRotation =terrainCorrection * playerRotation;
+
+        float blend = 1f - Mathf.Exp(-_footRotationSpeed * Time.deltaTime);
+
+        footTarget.rotation = Quaternion.Slerp( footTarget.rotation,targetRotation, blend);
+    }
+
+
     private void UpdateFootIKWeight(FootGroundDetection.FootData footData, TwoBoneIKConstraint footIK)
     {
         float targetWeight = 0f;
@@ -108,11 +134,10 @@ public class ProceduralFootIK : MonoBehaviour
 
 
     #endregion
+
     #region Hips
     private void UpdateHipsPosition()
     {
-
-
 
         float leftOffset = CalculateHipsOffsetRequired(_leftFootIK, _leftFootTarget);
         float rightOffset = CalculateHipsOffsetRequired(_rightFootIK, _rightFootTarget);
@@ -127,21 +152,6 @@ public class ProceduralFootIK : MonoBehaviour
         _currentHipsHeightOffsetf = Mathf.Lerp(_currentHipsHeightOffsetf, targetHipsCorrection, blend);
 
         _hipsTarget.localPosition = _initialHipsPosition + Vector3.up * _currentHipsHeightOffsetf;
-
-        //FootGroundDetection.FootData leftFoot = _footGroundDetection.LeftFoot;
-        //FootGroundDetection.FootData rightFoot = _footGroundDetection.RightFoot;
-
-
-        //if (rightFoot._isOnGround)
-        //{
-        //    rightFootCorrection = rightFoot._groundHit.point.y + _footHeightOffset - rightFoot._footTransform.position.y;
-
-        //}
-        //if (leftFoot._isOnGround)
-        //{
-        //    leftFootCorrection = leftFoot._groundHit.point.y + _footHeightOffset - leftFoot._footTransform.position.y;
-        //}
-
 
     }
 
