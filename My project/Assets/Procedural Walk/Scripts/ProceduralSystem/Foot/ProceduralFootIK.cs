@@ -23,6 +23,11 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private float _maxCorrection;
     [SerializeField] private float _positionBlendSpeed;
 
+    [Header("Foot Position Smoothing")]
+    [SerializeField] private float _footPositionSpeed = 15f;
+    [SerializeField] private float _maxFootCorrection = 0.3f;
+
+
     [Header("Foot Rotation Settings")]
     [SerializeField] private float _footRotationSpeed;
     private Quaternion _leftInitialRotation;
@@ -38,7 +43,7 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private float _hipsBlendSpeed;
     [SerializeField] private float _maxHipsCorrection;
     private Vector3 _initialHipsPosition;
-    private float _currentHipsHeightOffsetf;
+    private float _currentHipsHeightOffsetf; 
 
 
     [Header("IK Weight Settings")]
@@ -46,6 +51,24 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private float _deactiveIKDistance;
     [SerializeField] private float _ikBlendSpeed;
 
+    [System.Serializable]
+    private class FootLockData
+    {
+        public bool _isLocked;
+        public Vector3 _lockedPosition;
+    }
+
+    [Header("Foot Locking")]
+    [SerializeField] private bool _enableFootLocking = true;
+
+    private FootLockData _leftFootLock = new FootLockData();
+    private FootLockData _rightFootLock = new FootLockData();
+
+    public bool IsLeftFootLocked => _leftFootLock._isLocked;
+    public bool IsRightFootLocked => _rightFootLock._isLocked;
+
+    public Vector3 LeftLockedPosition => _leftFootLock._lockedPosition;
+    public Vector3 RightLockedPosition => _rightFootLock._lockedPosition;
 
     [Header("Debug Settings")]
     [SerializeField] private bool _enableFootPositioning = true;
@@ -70,9 +93,9 @@ public class ProceduralFootIK : MonoBehaviour
     {
         if (_enableFootPositioning)
         {
-            UpdateFootPosition(_footGroundDetection.LeftFoot,_leftFootIK,_leftFootTarget);
+            UpdateFootPosition(_footGroundDetection.LeftFoot,_leftFootIK,_leftFootTarget, _leftFootLock);
 
-            UpdateFootPosition( _footGroundDetection.RightFoot,_rightFootIK,_rightFootTarget);
+            UpdateFootPosition( _footGroundDetection.RightFoot,_rightFootIK,_rightFootTarget, _rightFootLock);
 
             UpdateFootRotation(_footGroundDetection.LeftFoot, _leftFootTarget, _leftInitialRotation);
             UpdateFootRotation(_footGroundDetection.RightFoot, _rightFootTarget, _rightInitialRotation);
@@ -83,20 +106,42 @@ public class ProceduralFootIK : MonoBehaviour
 
 
     #region Foot
-    private void UpdateFootPosition(FootGroundDetection.FootData footData, TwoBoneIKConstraint footIK, Transform footTarget)
+    private void UpdateFootPosition(FootGroundDetection.FootData footData, TwoBoneIKConstraint footIK, Transform footTarget, FootLockData footLock)
     {
 
-        Vector3 originalPosition = footData._footTransform.position;
+        Vector3 originalPosition = footData._footTransform.position ;
 
         Vector3 targetedPosition = originalPosition;
 
 
         if (footData._isOnGround)
         {
-            targetedPosition.y =
-                footData._groundHit.point.y + _footHeightOffset;
+            targetedPosition.y = footData._groundHit.point.y + _footHeightOffset;
         }
 
+        if(_enableFootLocking && footData._state == FootGroundDetection.FootState.Standing && footData._isOnGround)
+        {
+            if (!footLock._isLocked)
+            {
+                footLock._lockedPosition = targetedPosition;
+                footLock._isLocked = true;
+            }
+
+            targetedPosition = footLock._lockedPosition;
+        }
+        else
+        {
+            footLock._isLocked = false;
+        }
+
+        if (footLock._isLocked)
+        {
+            Debug.DrawRay(footLock._lockedPosition,Vector3.up * 0.4f,Color.green);
+        }
+        else
+        {
+            Debug.DrawRay(targetedPosition,Vector3.up * 0.4f,Color.red);
+        }
         footTarget.position = targetedPosition;
 
     }
@@ -109,9 +154,9 @@ public class ProceduralFootIK : MonoBehaviour
 
         Quaternion playerRotation =transform.rotation * initialRotation;
 
-        Quaternion terrainCorrection =Quaternion.FromToRotation(Vector3.up, groundNormal);
+        Quaternion terrainCorrection = Quaternion.FromToRotation(Vector3.up, groundNormal);
 
-        Quaternion targetRotation =terrainCorrection * playerRotation;
+        Quaternion targetRotation = terrainCorrection * playerRotation;
 
         float blend = 1f - Mathf.Exp(-_footRotationSpeed * Time.deltaTime);
 

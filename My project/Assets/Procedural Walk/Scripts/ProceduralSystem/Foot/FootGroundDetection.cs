@@ -88,7 +88,7 @@ public class FootGroundDetection : MonoBehaviour
 
     private void UpdateFootState(FootData footData)
     {
-        Vector3 currentLocalPosition = transform.InverseTransformPoint(footData._footTransform.localPosition);
+        Vector3 currentLocalPosition = transform.InverseTransformPoint(footData._footTransform.position);
         
         
 
