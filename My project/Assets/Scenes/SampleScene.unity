@@ -676,6 +676,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProceduralFootStepping
   _leftFoot: {fileID: 2075271515}
   _rightFoot: {fileID: 1920394585}
+  _stepDistanceThreshold: 0.25
+  _showDebug: 1
+  _debugSquareSize: 0.2
 --- !u!4 &381270362 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8255111157037086696, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
