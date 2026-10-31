@@ -82,18 +82,13 @@ public class ProceduralFootStepping : MonoBehaviour
             }
         }
 
-        
         if (_showDebug)
         {
             DrawDebugSquare(groundPosition,hit.normal,squareColor, _debugSquareSize);
         }
     }
 
-    private void DrawDebugSquare(
-    Vector3 position,
-    Vector3 groundNormal,
-    Color color,
-    float size)
+    private void DrawDebugSquare(Vector3 position,Vector3 groundNormal,Color color,float size)
     {
         float halfSize = size * 0.5f;
 
