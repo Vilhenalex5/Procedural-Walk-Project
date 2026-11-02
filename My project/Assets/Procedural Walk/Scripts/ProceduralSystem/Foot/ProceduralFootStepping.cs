@@ -19,11 +19,25 @@ public class ProceduralFootStepping : MonoBehaviour
     private Vector3 _leftFootLocalOffset;
     private Vector3 _rightFootLocalOffset;
 
-    private Vector3 _leftTargetPosition;
-    private Vector3 _rightTargetPosition;
+    [SerializeField] private Vector3 _leftTargetPosition;
+    [SerializeField] private Vector3 _rightTargetPosition;
 
     [Header("Step Detection")]
     [SerializeField] private float _stepDistanceThreshold;
+
+    [SerializeField] private bool _leftFootNeedsStepping;
+    [SerializeField] private bool _rightFootNeedsStepping;
+
+    [Header("Procedural Step State")]
+
+    [SerializeField] private FootSteppingState _currentSteppingFoot = FootSteppingState.None;
+    private enum FootSteppingState
+    {
+        None,
+        LeftFootStepping,
+        RightFootStepping
+
+    }
 
     [Header("Debug")]
     [SerializeField] private bool _showDebug = true;
@@ -40,13 +54,15 @@ public class ProceduralFootStepping : MonoBehaviour
     }
     private void LateUpdate()
     {
-        CheckFoot(_leftFootLocalOffset, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked,Color.green);
+        _leftFootNeedsStepping = CheckFoot(_leftFootLocalOffset, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked,Color.green);
 
-        CheckFoot(_rightFootLocalOffset,_footIk.RightLockedPosition,_footIk.IsRightFootLocked,Color.cyan);
+        _rightFootNeedsStepping = CheckFoot(_rightFootLocalOffset,_footIk.RightLockedPosition,_footIk.IsRightFootLocked,Color.cyan);
+
+        TryStartStep();
     }
 
 
-    public void CheckFoot( Vector3 localOffset,Vector3 lockedPosition,bool isLocked,Color debugColor)
+    public bool CheckFoot(Vector3 localOffset, Vector3 lockedPosition, bool isLocked, Color debugColor)
     {
         
         Vector3 desiredPosition = transform.TransformPoint(localOffset);
@@ -59,11 +75,12 @@ public class ProceduralFootStepping : MonoBehaviour
                 DrawDebugSquare( desiredPosition,Vector3.up,Color.magenta,_debugSquareSize);
             }
 
-            return;
+            return false;
         }
 
         
         Vector3 groundPosition = hit.point + Vector3.up * _footGroundOffset;
+        bool needsStep = false;
 
         Color squareColor = debugColor;
 
@@ -75,8 +92,9 @@ public class ProceduralFootStepping : MonoBehaviour
 
             float distance = difference.magnitude;
 
-            
-            if (distance > _stepDistanceThreshold)
+            needsStep = distance > _stepDistanceThreshold;
+
+            if (needsStep)
             {
                 squareColor = Color.red;
             }
@@ -86,8 +104,37 @@ public class ProceduralFootStepping : MonoBehaviour
         {
             DrawDebugSquare(groundPosition,hit.normal,squareColor, _debugSquareSize);
         }
+        return needsStep;
     }
 
+    private void TryStartStep()
+    {
+        // Prevent starting another step while one is active.
+        if (_currentSteppingFoot != FootSteppingState.None)
+            return;
+
+        if (_leftFootNeedsStepping && _rightFootNeedsStepping)
+        {
+            // Prioritize the left foot for now.
+            StartStep(FootSteppingState.LeftFootStepping);
+        }
+        else if (_leftFootNeedsStepping)
+        {
+            StartStep(FootSteppingState.LeftFootStepping);
+        }
+        else if (_rightFootNeedsStepping)
+        {
+            StartStep(FootSteppingState.RightFootStepping);
+        }
+    }
+    private void StartStep(FootSteppingState steppingState)
+    {
+        _currentSteppingFoot = steppingState;
+
+        Debug.Log($"Procedural step started: {steppingState}");
+    }
+
+    #region Debugging
     private void DrawDebugSquare(Vector3 position,Vector3 groundNormal,Color color,float size)
     {
         float halfSize = size * 0.5f;
@@ -113,4 +160,5 @@ public class ProceduralFootStepping : MonoBehaviour
 
         return Physics.Raycast(rayOrigin, Vector3.down,out hit,_raycastDistance, _groundLayer, QueryTriggerInteraction.Ignore);
     }
+    #endregion
 }

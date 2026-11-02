@@ -676,6 +676,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProceduralFootStepping
   _leftFoot: {fileID: 2075271515}
   _rightFoot: {fileID: 1920394585}
+  _footSpacing: 0.1
+  _groundLayer:
+    serializedVersion: 2
+    m_Bits: 64
+  _raycastHeight: 1
+  _raycastDistance: 2
+  _footGroundOffset: 0.09
   _stepDistanceThreshold: 0.25
   _showDebug: 1
   _debugSquareSize: 0.2
@@ -1088,7 +1095,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aeda7bfbf984f2a4da5ab4b8967b115d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Animation.Rigging::UnityEngine.Animations.Rigging.TwoBoneIKConstraint
-  m_Weight: 0.7
+  m_Weight: 0.9
   m_Data:
     m_Root: {fileID: 752534734}
     m_Mid: {fileID: 427396605}
@@ -2451,7 +2458,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aeda7bfbf984f2a4da5ab4b8967b115d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Animation.Rigging::UnityEngine.Animations.Rigging.TwoBoneIKConstraint
-  m_Weight: 0.7
+  m_Weight: 0.9
   m_Data:
     m_Root: {fileID: 732843374}
     m_Mid: {fileID: 28606030}
