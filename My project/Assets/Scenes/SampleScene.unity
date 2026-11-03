@@ -660,6 +660,7 @@ MonoBehaviour:
   _fullIKDistance: 0.14
   _deactiveIKDistance: 0.2
   _ikBlendSpeed: 10
+  _footStepping: {fileID: 0}
   _enableFootLocking: 1
   _enableFootPositioning: 1
 --- !u!114 &321811219
@@ -683,7 +684,14 @@ MonoBehaviour:
   _raycastHeight: 1
   _raycastDistance: 2
   _footGroundOffset: 0.09
-  _stepDistanceThreshold: 0.25
+  _leftTargetPosition: {x: 0, y: 0, z: 0}
+  _rightTargetPosition: {x: 0, y: 0, z: 0}
+  _stepDistanceThreshold: 0.1
+  _leftFootNeedsStepping: 0
+  _rightFootNeedsStepping: 0
+  _currentSteppingFoot: 0
+  _stepHeight: 0.3
+  _stepDuration: 0.45
   _showDebug: 1
   _debugSquareSize: 0.2
 --- !u!4 &381270362 stripped

@@ -3,6 +3,7 @@ using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Animations.Rigging;
 
+[DefaultExecutionOrder(0)]
 public class ProceduralFootIK : MonoBehaviour
 {
 
@@ -51,11 +52,15 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private float _deactiveIKDistance;
     [SerializeField] private float _ikBlendSpeed;
 
+    [Header("Procedural Foot Stepping")]
+    [SerializeField] private ProceduralFootStepping _footStepping;
+
     [System.Serializable]
     private class FootLockData
     {
         public bool _isLocked;
         public Vector3 _lockedPosition;
+        public bool _isProceduralStepping;
     }
 
     [Header("Foot Locking")]
@@ -93,9 +98,9 @@ public class ProceduralFootIK : MonoBehaviour
     {
         if (_enableFootPositioning)
         {
-            UpdateFootPosition(_footGroundDetection.LeftFoot,_leftFootIK,_leftFootTarget, _leftFootLock);
+            UpdateFootPosition(_footGroundDetection.LeftFoot,_leftFootIK,_leftFootTarget, _leftFootLock, true);
 
-            UpdateFootPosition( _footGroundDetection.RightFoot,_rightFootIK,_rightFootTarget, _rightFootLock);
+            UpdateFootPosition( _footGroundDetection.RightFoot,_rightFootIK,_rightFootTarget, _rightFootLock, false);
 
             UpdateFootRotation(_footGroundDetection.LeftFoot, _leftFootTarget, _leftInitialRotation);
             UpdateFootRotation(_footGroundDetection.RightFoot, _rightFootTarget, _rightInitialRotation);
@@ -104,46 +109,60 @@ public class ProceduralFootIK : MonoBehaviour
         UpdateHipsPosition();
     }
 
-
-    #region Foot
-    private void UpdateFootPosition(FootGroundDetection.FootData footData, TwoBoneIKConstraint footIK, Transform footTarget, FootLockData footLock)
+    #region procerural foot stepping
+    public void BeginProceduralStep(bool isLeftFoot)
     {
+        FootLockData footLock = isLeftFoot ? _leftFootLock : _rightFootLock;
 
-        Vector3 originalPosition = footData._footTransform.position ;
+        footLock._isLocked = false;
+    }
 
-        Vector3 targetedPosition = originalPosition;
+    public void EndProceduralStep(bool isLeftFoot, Vector3 lockedPosition)
+    {
+        FootLockData footLock = isLeftFoot ? _leftFootLock : _rightFootLock; 
 
+        footLock._lockedPosition = lockedPosition;
+        footLock._isLocked = true;
+        footLock._isProceduralStepping = false;
+    }
+
+
+    #endregion
+    #region Foot
+    private void UpdateFootPosition(FootGroundDetection.FootData footData,TwoBoneIKConstraint footIK,Transform footTarget,FootLockData footLock,bool isLeftFoot)
+    {
+        if (footLock._isProceduralStepping)
+        {
+            footTarget.position = _footStepping.CurrentStepPosition;
+            return;
+        }
+
+        Vector3 targetedPosition = footData._footTransform.position;
 
         if (footData._isOnGround)
         {
             targetedPosition.y = footData._groundHit.point.y + _footHeightOffset;
         }
 
-        if(_enableFootLocking && footData._state == FootGroundDetection.FootState.Standing && footData._isOnGround)
-        {
-            if (!footLock._isLocked)
-            {
-                footLock._lockedPosition = targetedPosition;
-                footLock._isLocked = true;
-            }
+        bool shouldLock =_enableFootLocking && footData._state == FootGroundDetection.FootState.Standing && footData._isOnGround;
 
+        if (footLock._isLocked)
+        {
+            // Preserve the last locked position until a new procedural step.
             targetedPosition = footLock._lockedPosition;
         }
-        else
+        else if (shouldLock)
         {
-            footLock._isLocked = false;
+            footLock._lockedPosition = targetedPosition;
+            footLock._isLocked = true;
         }
+
+        footTarget.position = targetedPosition;
 
         if (footLock._isLocked)
         {
             Debug.DrawRay(footLock._lockedPosition,Vector3.up * 0.4f,Color.green);
         }
-        else
-        {
-            Debug.DrawRay(targetedPosition,Vector3.up * 0.4f,Color.red);
-        }
-        footTarget.position = targetedPosition;
-
     }
 
     private void UpdateFootRotation(FootGroundDetection.FootData footData,Transform footTarget,Quaternion initialRotation)
