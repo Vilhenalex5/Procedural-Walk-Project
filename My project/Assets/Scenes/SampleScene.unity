@@ -675,6 +675,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 53947dd71c83e99469ab41c720f039d4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProceduralFootStepping
+  _currentSteppingFoot: 0
   _leftFoot: {fileID: 2075271515}
   _rightFoot: {fileID: 1920394585}
   _footSpacing: 0.1
@@ -686,16 +687,31 @@ MonoBehaviour:
   _footGroundOffset: 0.09
   _leftTargetPosition: {x: 0, y: 0, z: 0}
   _rightTargetPosition: {x: 0, y: 0, z: 0}
+  _movementThreshold: 0.05
+  _predictionTime: 0.18
+  _footPredictionDistance: 0.35
   _stepDistanceThreshold: 0.15
   _leftFootNeedsStepping: 0
   _rightFootNeedsStepping: 0
-  _movementThreshold: 0.05
-  _currentSteppingFoot: 0
   _stepHeight: 0.1
   _stepDuration: 0.35
   _stepFollowSpeed: 8
   _showDebug: 1
   _debugSquareSize: 0.2
+--- !u!114 &321811220
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 321811208}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7fbf65f887477804e9badd7b568a9ed6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProceduralRigEvaluator
+  _rigBuilder: {fileID: 0}
+  _previousUpdateMode: 0
 --- !u!4 &381270362 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8255111157037086696, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
@@ -3092,6 +3108,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 321811219}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 321811220}
   m_SourcePrefab: {fileID: 100100000, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
 --- !u!4 &2146311110 stripped
 Transform:

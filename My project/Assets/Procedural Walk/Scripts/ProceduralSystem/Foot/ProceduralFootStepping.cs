@@ -3,6 +3,16 @@ using UnityEngine;
 [DefaultExecutionOrder(-50)]
 public class ProceduralFootStepping : MonoBehaviour
 {
+    [Header("Procedural Step State")]
+    [SerializeField] private FootSteppingState _currentSteppingFoot = FootSteppingState.None;
+    private enum FootSteppingState
+    {
+        None,
+        LeftFootStepping,
+        RightFootStepping
+
+    }
+
     [Header("Foot References")]
     [SerializeField] private Transform _leftFoot;
     [SerializeField] private Transform _rightFoot;
@@ -15,13 +25,18 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private float _raycastHeight;
     [SerializeField] private float _raycastDistance;
     [SerializeField] private float _footGroundOffset;
-
-
     private Vector3 _leftFootLocalOffset;
     private Vector3 _rightFootLocalOffset;
 
+
     [SerializeField] private Vector3 _leftTargetPosition;
     [SerializeField] private Vector3 _rightTargetPosition;
+
+    [Header("Walking Detection")]
+    [SerializeField] private float _movementThreshold;
+    [SerializeField] private float _predictionTime;
+    [SerializeField] private float _footPredictionDistance;
+
 
 
     [Header("Step Detection")]
@@ -30,21 +45,9 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private bool _leftFootNeedsStepping;
     [SerializeField] private bool _rightFootNeedsStepping;
 
-    [SerializeField] private float _movementThreshold;
     private Vector3 _previousPlayerPosition;
-
     public bool IsMoving { get; private set; }
 
-    [Header("Procedural Step State")]
-
-    [SerializeField] private FootSteppingState _currentSteppingFoot = FootSteppingState.None;
-    private enum FootSteppingState
-    {
-        None,
-        LeftFootStepping,
-        RightFootStepping
-
-    }
 
     [Header("Step Movement")]
     [SerializeField] private float _stepHeight;
@@ -99,7 +102,19 @@ public class ProceduralFootStepping : MonoBehaviour
             _rightFootNeedsStepping = false;
 
             _footIk.ReleaseFootForWalking();
-            return;
+
+            if(_showDebug)
+            {
+                Vector3 velocity = movement / Mathf.Max(Time.deltaTime, 0.0001f);
+
+                Vector3 predictedPosition = Vector3.ClampMagnitude(velocity * _predictionTime, _footPredictionDistance);
+
+                Vector3 localPrediction = transform.InverseTransformVector(predictedPosition);
+
+                CheckFoot(_leftFootLocalOffset + localPrediction, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked, Color.green, true);
+                CheckFoot(_rightFootLocalOffset + localPrediction, _footIk.RightLockedPosition, _footIk.IsRightFootLocked, Color.cyan, false);
+            }
+             return;
         }
 
         _leftFootNeedsStepping = CheckFoot(_leftFootLocalOffset, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked,Color.green,true);
