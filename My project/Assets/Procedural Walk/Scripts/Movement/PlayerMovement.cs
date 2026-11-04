@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -58,11 +57,13 @@ public class PlayerMovement : MonoBehaviour
             moveDirection = forward * input.y + right * input.x;
 
             // Rotate towards camera direction, not movement direction.
-            if (forward.sqrMagnitude > 0.001f && moveDirection.magnitude != 0)
+            if (forward.sqrMagnitude > 0.001f)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(forward);
 
-                transform.rotation = Quaternion.Slerp( transform.rotation, targetRotation, _rotationSpeed * Time.deltaTime);
+                float blend = 1f - Mathf.Exp(-_rotationSpeed * Time.deltaTime);
+
+                transform.rotation = Quaternion.Slerp(transform.rotation,targetRotation,blend);
             }
         }
 

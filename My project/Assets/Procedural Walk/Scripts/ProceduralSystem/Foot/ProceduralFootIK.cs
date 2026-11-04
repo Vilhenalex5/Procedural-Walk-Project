@@ -115,6 +115,7 @@ public class ProceduralFootIK : MonoBehaviour
         FootLockData footLock = isLeftFoot ? _leftFootLock : _rightFootLock;
 
         footLock._isLocked = false;
+        footLock._isProceduralStepping = true;
     }
 
     public void EndProceduralStep(bool isLeftFoot, Vector3 lockedPosition)
@@ -131,13 +132,35 @@ public class ProceduralFootIK : MonoBehaviour
     #region Foot
     private void UpdateFootPosition(FootGroundDetection.FootData footData,TwoBoneIKConstraint footIK,Transform footTarget,FootLockData footLock,bool isLeftFoot)
     {
+
+
+        bool isStepping = _footStepping != null && _footStepping.IsMoving;
+        Vector3 animatedPosition = footData._footTransform.position;
+
+        if(isStepping)
+        {
+            footLock._isLocked = false;
+            footLock._isProceduralStepping = false;
+
+            Vector3 walkingPosition = animatedPosition;
+            if(footData._isOnGround)
+            {
+                float groundY = footData._groundHit.point.y + _footHeightOffset;
+                walkingPosition.y = Mathf.Max(animatedPosition.y, groundY);
+            }
+            footTarget.position = walkingPosition;
+            footTarget.rotation = footData._footTransform.rotation;
+
+            return;
+        }
+
         if (footLock._isProceduralStepping)
         {
             footTarget.position = _footStepping.CurrentStepPosition;
             return;
         }
 
-        Vector3 targetedPosition = footData._footTransform.position;
+        Vector3 targetedPosition = animatedPosition;
 
         if (footData._isOnGround)
         {
@@ -148,7 +171,7 @@ public class ProceduralFootIK : MonoBehaviour
 
         if (footLock._isLocked)
         {
-            // Preserve the last locked position until a new procedural step.
+           
             targetedPosition = footLock._lockedPosition;
         }
         else if (shouldLock)
@@ -196,7 +219,14 @@ public class ProceduralFootIK : MonoBehaviour
         footIK.weight = Mathf.Lerp(footIK.weight, targetWeight, blend);
     }
 
+    public void ReleaseFootForWalking()
+    {
+        _leftFootLock._isLocked = false;
+        _leftFootLock._isProceduralStepping = false;
 
+        _rightFootLock._isLocked = false;
+        _rightFootLock._isProceduralStepping = false;
+    }
     #endregion
 
     #region Hips

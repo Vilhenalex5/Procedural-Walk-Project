@@ -23,11 +23,17 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private Vector3 _leftTargetPosition;
     [SerializeField] private Vector3 _rightTargetPosition;
 
+
     [Header("Step Detection")]
     [SerializeField] private float _stepDistanceThreshold;
 
     [SerializeField] private bool _leftFootNeedsStepping;
     [SerializeField] private bool _rightFootNeedsStepping;
+
+    [SerializeField] private float _movementThreshold;
+    private Vector3 _previousPlayerPosition;
+
+    public bool IsMoving { get; private set; }
 
     [Header("Procedural Step State")]
 
@@ -43,6 +49,11 @@ public class ProceduralFootStepping : MonoBehaviour
     [Header("Step Movement")]
     [SerializeField] private float _stepHeight;
     [SerializeField] private float _stepDuration;
+
+    [Header("Step Smoothness")]
+    [SerializeField] private float _stepFollowSpeed;
+
+    private Vector3 _smoothedStepTarget;
 
     private Vector3 _stepStartPosition;
     private Vector3 _stepTargetPosition;
@@ -65,9 +76,32 @@ public class ProceduralFootStepping : MonoBehaviour
 
         _leftFootLocalOffset.x -= _footSpacing;
         _rightFootLocalOffset.x += _footSpacing;
+
+        _previousPlayerPosition = transform.position;
     }
     private void LateUpdate()
     {
+        Vector3 movement = transform.position - _previousPlayerPosition;
+        movement.y = 0f;
+
+        _previousPlayerPosition = transform.position;
+        
+        float movementSpeed = movement.magnitude / Mathf.Max(Time.deltaTime, 0.0001f);
+
+        IsMoving = movementSpeed > _movementThreshold;
+
+        if(IsMoving)
+        {
+            _currentSteppingFoot = FootSteppingState.None;
+            _stepProgress = 0f;
+
+            _leftFootNeedsStepping = false;
+            _rightFootNeedsStepping = false;
+
+            _footIk.ReleaseFootForWalking();
+            return;
+        }
+
         _leftFootNeedsStepping = CheckFoot(_leftFootLocalOffset, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked,Color.green,true);
 
         _rightFootNeedsStepping = CheckFoot(_rightFootLocalOffset,_footIk.RightLockedPosition,_footIk.IsRightFootLocked,Color.cyan,false);
@@ -152,7 +186,15 @@ public class ProceduralFootStepping : MonoBehaviour
         if (_leftFootNeedsStepping && _rightFootNeedsStepping)
         {
             
-            StartStep(FootSteppingState.LeftFootStepping);
+           float leftDistance = Vector3.Distance(_footIk.LeftLockedPosition, _leftTargetPosition);
+            float rightDistance = Vector3.Distance(_footIk.RightLockedPosition, _rightTargetPosition);
+
+            if (leftDistance > rightDistance)
+                StartStep(FootSteppingState.LeftFootStepping);
+            else
+            {
+                StartStep(FootSteppingState.RightFootStepping);
+            }
         }
         else if (_leftFootNeedsStepping)
         {
@@ -181,15 +223,27 @@ public class ProceduralFootStepping : MonoBehaviour
             _stepTargetPosition = _rightTargetPosition;
         }
 
+        _smoothedStepTarget = _stepTargetPosition;
+
         _currentStepPosition = _stepStartPosition;
 
         _footIk.BeginProceduralStep(isLeftFoot);
 
-        Debug.Log($"Procedural step started: {steppingState}");
+        if(_showDebug)
+        {
+            Debug.Log($"Procedural step started: {steppingState}");
+        }
     }
     private void UpdateStep()
     {
         if (_currentSteppingFoot == FootSteppingState.None) return;
+
+        Vector3 desiredTarget = _currentSteppingFoot == FootSteppingState.LeftFootStepping ? _leftTargetPosition : _rightTargetPosition;
+
+        float targetBlend = 1f - Mathf.Exp(-_stepFollowSpeed * Time.deltaTime);
+        
+        _smoothedStepTarget = Vector3.Lerp(_smoothedStepTarget, desiredTarget, targetBlend);
+
 
         _stepProgress += Time.deltaTime / Mathf.Max(_stepDuration, 0.01f);
 
@@ -197,23 +251,25 @@ public class ProceduralFootStepping : MonoBehaviour
 
         float smoothProgress = Mathf.SmoothStep(0f, 1f, clampedProgress);
 
-
-
-        Vector3 stepPosition = Vector3.Lerp(_stepStartPosition, _stepTargetPosition, smoothProgress);
-
+        Vector3 stepPosition = Vector3.Lerp(_stepStartPosition, _smoothedStepTarget, smoothProgress);
 
         float heightOffset = Mathf.Sin(clampedProgress * Mathf.PI) * _stepHeight;
-        
+
         _currentStepPosition = stepPosition + Vector3.up * heightOffset;
 
-        if (clampedProgress >= 1f)
+        if (_showDebug)
         {
-           bool isLeftFoot = _currentSteppingFoot == FootSteppingState.LeftFootStepping;
-
-           _footIk.EndProceduralStep(isLeftFoot, _currentStepPosition);
-
-           _currentSteppingFoot = FootSteppingState.None;
+            Debug.DrawLine( stepPosition,_currentStepPosition,Color.yellow);
         }
+
+        if(clampedProgress >= 1f)
+        {
+            bool isLeftFoot = _currentSteppingFoot == FootSteppingState.LeftFootStepping;
+            _footIk.EndProceduralStep(isLeftFoot, _currentStepPosition);
+            _currentSteppingFoot = FootSteppingState.None;
+        }
+
+
     }
     #region Debugging
     private void DrawDebugSquare(Vector3 position,Vector3 groundNormal,Color color,float size)

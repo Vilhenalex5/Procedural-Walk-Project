@@ -13,6 +13,7 @@ public class ThirdPersonCamera : MonoBehaviour
     [SerializeField] private float _distance = 4f;
     [SerializeField] private float _height = 1.5f;
     [SerializeField] private float _sensitivity = 0.1f;
+    [SerializeField] private float _stickSensitivity = 140f;
     [SerializeField] private float _minPitch = -30f;
     [SerializeField] private float _maxPitch = 65f;
 
@@ -33,7 +34,7 @@ public class ThirdPersonCamera : MonoBehaviour
     {
         Vector3 angles = transform.eulerAngles;
         _yaw = angles.y;
-        _pitch = angles.x;
+        _pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, angles.x), _minPitch, _maxPitch);
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -46,8 +47,13 @@ public class ThirdPersonCamera : MonoBehaviour
 
         Vector2 lookInput = _lookAction.action.ReadValue<Vector2>();
 
-        _yaw += lookInput.x * _sensitivity;
-        _pitch -= lookInput.y * _sensitivity;
+        bool isPointer = _lookAction.action.activeControl?.device is Pointer;
+        float sensitivity = isPointer
+            ? _sensitivity
+            : _stickSensitivity * Time.deltaTime;
+
+        _yaw = Mathf.Repeat(_yaw + lookInput.x * sensitivity, 360f);
+        _pitch -= lookInput.y * sensitivity;
 
         _pitch = Mathf.Clamp(_pitch, _minPitch, _maxPitch);
 
