@@ -48,9 +48,7 @@ public class ThirdPersonCamera : MonoBehaviour
         Vector2 lookInput = _lookAction.action.ReadValue<Vector2>();
 
         bool isPointer = _lookAction.action.activeControl?.device is Pointer;
-        float sensitivity = isPointer
-            ? _sensitivity
-            : _stickSensitivity * Time.deltaTime;
+        float sensitivity = isPointer ? _sensitivity: _stickSensitivity * Time.deltaTime;
 
         _yaw = Mathf.Repeat(_yaw + lookInput.x * sensitivity, 360f);
         _pitch -= lookInput.y * sensitivity;

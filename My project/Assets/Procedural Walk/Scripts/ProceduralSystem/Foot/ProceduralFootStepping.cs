@@ -3,6 +3,18 @@ using UnityEngine;
 [DefaultExecutionOrder(-50)]
 public class ProceduralFootStepping : MonoBehaviour
 {
+    [Header("Ground Detection")]
+    private FootGroundDetection _footGroundDetection;
+    private RaycastHit _leftPredictedGround;
+    private RaycastHit _rightPredictedGround;
+
+    private bool _leftPredictionValid;
+    private bool _rightPredictionValid;
+    [SerializeField] private float _footGroundOffset;
+    private Vector3 _leftFootLocalOffset;
+    private Vector3 _rightFootLocalOffset;
+
+
     [Header("Procedural Step State")]
     [SerializeField] private FootSteppingState _currentSteppingFoot = FootSteppingState.None;
     private enum FootSteppingState
@@ -20,15 +32,6 @@ public class ProceduralFootStepping : MonoBehaviour
     private ProceduralFootIK _footIk;
 
 
-    [Header("Ground Detection")]
-    [SerializeField] private LayerMask _groundLayer;
-    [SerializeField] private float _raycastHeight;
-    [SerializeField] private float _raycastDistance;
-    [SerializeField] private float _footGroundOffset;
-    private Vector3 _leftFootLocalOffset;
-    private Vector3 _rightFootLocalOffset;
-
-
     [SerializeField] private Vector3 _leftTargetPosition;
     [SerializeField] private Vector3 _rightTargetPosition;
 
@@ -36,7 +39,6 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private float _movementThreshold;
     [SerializeField] private float _predictionTime;
     [SerializeField] private float _footPredictionDistance;
-
 
 
     [Header("Step Detection")]
@@ -67,11 +69,16 @@ public class ProceduralFootStepping : MonoBehaviour
     public bool IsRightFootStepping => _currentSteppingFoot == FootSteppingState.RightFootStepping;
     public Vector3 CurrentStepPosition => _currentStepPosition;
 
+
     [Header("Debug")]
     [SerializeField] private bool _showDebug = true;
     [SerializeField] private float _debugSquareSize = 0.2f;
+
+
+
     private void Start()
     {
+        _footGroundDetection = GetComponent<FootGroundDetection>();
         _leftFootLocalOffset = transform.InverseTransformPoint(_leftFoot.position);
         _rightFootLocalOffset = transform.InverseTransformPoint(_rightFoot.position);
         _footIk = GetComponent<ProceduralFootIK>();
@@ -81,19 +88,24 @@ public class ProceduralFootStepping : MonoBehaviour
         _rightFootLocalOffset.x += _footSpacing;
 
         _previousPlayerPosition = transform.position;
+
+
     }
     private void LateUpdate()
     {
+        _leftPredictionValid = false;
+        _rightPredictionValid = false;
+
         Vector3 movement = transform.position - _previousPlayerPosition;
         movement.y = 0f;
 
         _previousPlayerPosition = transform.position;
-        
+
         float movementSpeed = movement.magnitude / Mathf.Max(Time.deltaTime, 0.0001f);
 
         IsMoving = movementSpeed > _movementThreshold;
 
-        if(IsMoving)
+        if (IsMoving)
         {
             _currentSteppingFoot = FootSteppingState.None;
             _stepProgress = 0f;
@@ -102,26 +114,25 @@ public class ProceduralFootStepping : MonoBehaviour
             _rightFootNeedsStepping = false;
 
             _footIk.ReleaseFootForWalking();
+            
 
-            if(_showDebug)
-            {
-                Vector3 velocity = movement / Mathf.Max(Time.deltaTime, 0.0001f);
+            Vector3 velocity = movement / Mathf.Max(Time.deltaTime, 0.0001f);
 
-                Vector3 predictedPosition = Vector3.ClampMagnitude(velocity * _predictionTime, _footPredictionDistance);
+            Vector3 predictedPosition = Vector3.ClampMagnitude(velocity * _predictionTime, _footPredictionDistance);
 
-                Vector3 localPrediction = transform.InverseTransformVector(predictedPosition);
+            Vector3 localPrediction = transform.InverseTransformVector(predictedPosition);
 
-                CheckFoot(_leftFootLocalOffset + localPrediction, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked, Color.green, true);
-                CheckFoot(_rightFootLocalOffset + localPrediction, _footIk.RightLockedPosition, _footIk.IsRightFootLocked, Color.cyan, false);
-            }
-             return;
+            CheckFoot(_leftFootLocalOffset + localPrediction, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked, Color.green, true);
+            CheckFoot(_rightFootLocalOffset + localPrediction, _footIk.RightLockedPosition, _footIk.IsRightFootLocked, Color.cyan, false);
+            
+            return;
         }
 
-        _leftFootNeedsStepping = CheckFoot(_leftFootLocalOffset, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked,Color.green,true);
+        _leftFootNeedsStepping = CheckFoot(_leftFootLocalOffset, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked, Color.green, true);
 
-        _rightFootNeedsStepping = CheckFoot(_rightFootLocalOffset,_footIk.RightLockedPosition,_footIk.IsRightFootLocked,Color.cyan,false);
+        _rightFootNeedsStepping = CheckFoot(_rightFootLocalOffset, _footIk.RightLockedPosition, _footIk.IsRightFootLocked, Color.cyan, false);
 
-        if(_currentSteppingFoot == FootSteppingState.None)
+        if (_currentSteppingFoot == FootSteppingState.None)
         {
             TryStartStep();
         }
@@ -133,35 +144,44 @@ public class ProceduralFootStepping : MonoBehaviour
 
         if (_showDebug && _currentSteppingFoot != FootSteppingState.None)
         {
-            Debug.DrawRay( _currentStepPosition,Vector3.up * 0.2f,Color.yellow);
+            Debug.DrawRay(_currentStepPosition, Vector3.up * 0.2f, Color.yellow);
         }
     }
 
-
+    #region Foot Checking position
     public bool CheckFoot(Vector3 localOffset, Vector3 lockedPosition, bool isLocked, Color debugColor, bool isLeftFoot)
     {
-        
+
+        if (isLeftFoot) _leftPredictionValid = false;
+        else _rightPredictionValid = false;
+
         Vector3 desiredPosition = transform.TransformPoint(localOffset);
 
-        
-        if (!GetGroundPosition(desiredPosition, out RaycastHit hit))
+
+        if (!_footGroundDetection.TryGetGroundAtPosition(desiredPosition, out RaycastHit hit))
         {
             if (_showDebug)
             {
-                DrawDebugSquare( desiredPosition,Vector3.up,Color.magenta,_debugSquareSize);
+                DrawDebugSquare(desiredPosition, Vector3.up, Color.magenta, _debugSquareSize);
             }
 
             return false;
         }
 
-        
+        bool walkableSurface = Vector3.Dot(hit.normal, Vector3.up) >= 0.5f;
+
         Vector3 groundPosition = hit.point + Vector3.up * _footGroundOffset;
-        if(isLeftFoot)
+
+        if (isLeftFoot)
         {
+            _leftPredictedGround = hit;
+            _leftPredictionValid = walkableSurface;
             _leftTargetPosition = groundPosition;
         }
         else
         {
+            _rightPredictedGround = hit;
+            _rightPredictionValid = walkableSurface;
             _rightTargetPosition = groundPosition;
         }
 
@@ -171,7 +191,7 @@ public class ProceduralFootStepping : MonoBehaviour
 
         if (isLocked)
         {
-            
+
             Vector3 difference = groundPosition - lockedPosition;
             difference.y = 0f;
 
@@ -187,21 +207,22 @@ public class ProceduralFootStepping : MonoBehaviour
 
         if (_showDebug)
         {
-            DrawDebugSquare(groundPosition,hit.normal,squareColor, _debugSquareSize);
+            DrawDebugSquare(groundPosition, hit.normal, squareColor, _debugSquareSize);
         }
         return needsStep;
     }
-
+    #endregion
+    #region Step Handling
     private void TryStartStep()
     {
-        
+
         if (_currentSteppingFoot != FootSteppingState.None)
             return;
 
         if (_leftFootNeedsStepping && _rightFootNeedsStepping)
         {
-            
-           float leftDistance = Vector3.Distance(_footIk.LeftLockedPosition, _leftTargetPosition);
+
+            float leftDistance = Vector3.Distance(_footIk.LeftLockedPosition, _leftTargetPosition);
             float rightDistance = Vector3.Distance(_footIk.RightLockedPosition, _rightTargetPosition);
 
             if (leftDistance > rightDistance)
@@ -232,7 +253,7 @@ public class ProceduralFootStepping : MonoBehaviour
             _stepStartPosition = _footIk.LeftLockedPosition;
             _stepTargetPosition = _leftTargetPosition;
         }
-        else 
+        else
         {
             _stepStartPosition = _footIk.RightLockedPosition;
             _stepTargetPosition = _rightTargetPosition;
@@ -244,7 +265,7 @@ public class ProceduralFootStepping : MonoBehaviour
 
         _footIk.BeginProceduralStep(isLeftFoot);
 
-        if(_showDebug)
+        if (_showDebug)
         {
             Debug.Log($"Procedural step started: {steppingState}");
         }
@@ -256,7 +277,7 @@ public class ProceduralFootStepping : MonoBehaviour
         Vector3 desiredTarget = _currentSteppingFoot == FootSteppingState.LeftFootStepping ? _leftTargetPosition : _rightTargetPosition;
 
         float targetBlend = 1f - Mathf.Exp(-_stepFollowSpeed * Time.deltaTime);
-        
+
         _smoothedStepTarget = Vector3.Lerp(_smoothedStepTarget, desiredTarget, targetBlend);
 
 
@@ -274,10 +295,10 @@ public class ProceduralFootStepping : MonoBehaviour
 
         if (_showDebug)
         {
-            Debug.DrawLine( stepPosition,_currentStepPosition,Color.yellow);
+            Debug.DrawLine(stepPosition, _currentStepPosition, Color.yellow);
         }
 
-        if(clampedProgress >= 1f)
+        if (clampedProgress >= 1f)
         {
             bool isLeftFoot = _currentSteppingFoot == FootSteppingState.LeftFootStepping;
             _footIk.EndProceduralStep(isLeftFoot, _currentStepPosition);
@@ -286,8 +307,9 @@ public class ProceduralFootStepping : MonoBehaviour
 
 
     }
+    #endregion
     #region Debugging
-    private void DrawDebugSquare(Vector3 position,Vector3 groundNormal,Color color,float size)
+    private void DrawDebugSquare(Vector3 position, Vector3 groundNormal, Color color, float size)
     {
         float halfSize = size * 0.5f;
 
@@ -306,11 +328,15 @@ public class ProceduralFootStepping : MonoBehaviour
         Debug.DrawLine(p3, p4, color);
         Debug.DrawLine(p4, p1, color);
     }
-    private bool GetGroundPosition(Vector3 desiredPosition,out RaycastHit hit)
-    {
-        Vector3 rayOrigin = desiredPosition + Vector3.up * _raycastHeight;
 
-        return Physics.Raycast(rayOrigin, Vector3.down,out hit,_raycastDistance, _groundLayer, QueryTriggerInteraction.Ignore);
-    }
     #endregion
+
+    public bool TryGetPredictedGround(bool isLeftFoot, out RaycastHit hit)
+    {
+        hit = isLeftFoot ? _leftPredictedGround: _rightPredictedGround;
+
+        bool valid = isLeftFoot? _leftPredictionValid : _rightPredictionValid;
+
+        return IsMoving && valid;
+    }
 }

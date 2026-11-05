@@ -38,6 +38,13 @@ public class FootGroundDetection : MonoBehaviour
     [SerializeField] private float _steppingDistance;
     [SerializeField] private float _verticalVelocityThreshold;
 
+    [Header("Foot Placement Raycast Configuration")]
+    [SerializeField] private float _footPlacementRaycastDistance;
+    [SerializeField] private float _footPlacementRaycastHeight;
+
+    
+
+
 
     [Header("Debug Configuration")]
     [SerializeField] private bool _debugMode;
@@ -85,6 +92,13 @@ public class FootGroundDetection : MonoBehaviour
             }
         }
         return footData._isOnGround;
+    }
+
+    public bool TryGetGroundAtPosition(Vector3 position,out RaycastHit hit)
+    {
+        Vector3 rayOrigin = position + Vector3.up * _footPlacementRaycastHeight;
+
+        return Physics.Raycast(rayOrigin,Vector3.down, out hit, _footPlacementRaycastDistance,_groundLayer, QueryTriggerInteraction.Ignore);
     }
 
     private void UpdateFootState(FootData footData)
