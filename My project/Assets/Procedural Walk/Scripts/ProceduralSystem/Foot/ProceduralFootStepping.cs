@@ -3,18 +3,6 @@ using UnityEngine;
 [DefaultExecutionOrder(-50)]
 public class ProceduralFootStepping : MonoBehaviour
 {
-    [Header("Ground Detection")]
-    private FootGroundDetection _footGroundDetection;
-    private RaycastHit _leftPredictedGround;
-    private RaycastHit _rightPredictedGround;
-
-    private bool _leftPredictionValid;
-    private bool _rightPredictionValid;
-    [SerializeField] private float _footGroundOffset;
-    private Vector3 _leftFootLocalOffset;
-    private Vector3 _rightFootLocalOffset;
-
-
     [Header("Procedural Step State")]
     [SerializeField] private FootSteppingState _currentSteppingFoot = FootSteppingState.None;
     private enum FootSteppingState
@@ -24,6 +12,17 @@ public class ProceduralFootStepping : MonoBehaviour
         RightFootStepping
 
     }
+
+    [Header("Ground Detection")]
+    [SerializeField] private float _footGroundOffset;
+    private FootGroundDetection _footGroundDetection;
+    private RaycastHit _leftPredictedGround;
+    private RaycastHit _rightPredictedGround;
+
+    private bool _leftPredictionValid;
+    private bool _rightPredictionValid;
+    private Vector3 _leftFootLocalOffset;
+    private Vector3 _rightFootLocalOffset;
 
     [Header("Foot References")]
     [SerializeField] private Transform _leftFoot;
@@ -47,8 +46,9 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private bool _leftFootNeedsStepping;
     [SerializeField] private bool _rightFootNeedsStepping;
 
-    private Vector3 _previousPlayerPosition;
-    public bool IsMoving { get; private set; }
+    [Header("Stairs foot Settings")]
+    [SerializeField] private float _minimumPredictionDistance = 0.6f;
+    [SerializeField] private float _predictionMargin = 0.1f;
 
 
     [Header("Step Movement")]
@@ -64,10 +64,15 @@ public class ProceduralFootStepping : MonoBehaviour
     private Vector3 _stepTargetPosition;
     private Vector3 _currentStepPosition;
     private float _stepProgress;
+    private Vector3 _previousPlayerPosition;
+
+    private CharacterController _characterController;
+    public bool IsMoving { get; private set; }
 
     public bool IsLeftFootStepping => _currentSteppingFoot == FootSteppingState.LeftFootStepping;
     public bool IsRightFootStepping => _currentSteppingFoot == FootSteppingState.RightFootStepping;
     public Vector3 CurrentStepPosition => _currentStepPosition;
+    public float StepHeight => _stepHeight;
 
 
     [Header("Debug")]
@@ -78,6 +83,7 @@ public class ProceduralFootStepping : MonoBehaviour
 
     private void Start()
     {
+        _characterController = GetComponent<CharacterController>();
         _footGroundDetection = GetComponent<FootGroundDetection>();
         _leftFootLocalOffset = transform.InverseTransformPoint(_leftFoot.position);
         _rightFootLocalOffset = transform.InverseTransformPoint(_rightFoot.position);
@@ -107,6 +113,7 @@ public class ProceduralFootStepping : MonoBehaviour
 
         if (IsMoving)
         {
+
             _currentSteppingFoot = FootSteppingState.None;
             _stepProgress = 0f;
 
@@ -114,17 +121,22 @@ public class ProceduralFootStepping : MonoBehaviour
             _rightFootNeedsStepping = false;
 
             _footIk.ReleaseFootForWalking();
-            
 
-            Vector3 velocity = movement / Mathf.Max(Time.deltaTime, 0.0001f);
+            Vector3 direction = movement.normalized;
 
-            Vector3 predictedPosition = Vector3.ClampMagnitude(velocity * _predictionTime, _footPredictionDistance);
+            float bodyRadius = 0f;
 
-            Vector3 localPrediction = transform.InverseTransformVector(predictedPosition);
+            float horizontalScale = Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
 
-            CheckFoot(_leftFootLocalOffset + localPrediction, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked, Color.green, true);
-            CheckFoot(_rightFootLocalOffset + localPrediction, _footIk.RightLockedPosition, _footIk.IsRightFootLocked, Color.cyan, false);
-            
+            bodyRadius = _characterController.radius * horizontalScale;
+
+            float maximumDistance = Mathf.Max(_minimumPredictionDistance, _footPredictionDistance);
+
+            float predictionDistance = Mathf.Clamp(bodyRadius + _predictionMargin + movementSpeed * _predictionTime, _minimumPredictionDistance, maximumDistance);
+
+            UpdateWalKingPrediction(_leftFootLocalOffset, direction, predictionDistance, true, Color.green);
+            UpdateWalKingPrediction(_rightFootLocalOffset, direction,predictionDistance,false, Color.cyan);
+
             return;
         }
 
@@ -210,6 +222,30 @@ public class ProceduralFootStepping : MonoBehaviour
             DrawDebugSquare(groundPosition, hit.normal, squareColor, _debugSquareSize);
         }
         return needsStep;
+    }
+
+
+    private void UpdateWalKingPrediction(Vector3 localOffset, Vector3 direction, float distance, bool isLeftFoot, Color debugColor)
+    {
+        Vector3 referencePosition = transform.TransformPoint(localOffset);
+
+        bool found = _footGroundDetection.TryFindStairLanding(referencePosition, direction, distance, out RaycastHit hit);
+
+        if (isLeftFoot)
+        {
+            _leftPredictionValid = found;
+            _leftPredictedGround = hit;
+        }
+        else
+        {
+            _rightPredictionValid = found;
+            _rightPredictedGround = hit;
+        }
+        if (_showDebug && found)
+        {
+            DrawDebugSquare(hit.point + Vector3.up * _footGroundOffset,hit.normal,debugColor,_debugSquareSize);
+        }
+
     }
     #endregion
     #region Step Handling

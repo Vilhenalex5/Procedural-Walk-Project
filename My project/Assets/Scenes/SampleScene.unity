@@ -743,6 +743,11 @@ MonoBehaviour:
   _verticalVelocityThreshold: 0.25
   _footPlacementRaycastDistance: 2
   _footPlacementRaycastHeight: 1
+  _miniumFloorRaise: 0.03
+  _maximumFloorRaise: 0.3
+  _landingHalfLength: 0
+  _landingHalfWidth: 0
+  _landingHeightTolerance: 0
   _debugMode: 0
 --- !u!114 &321811218
 MonoBehaviour:
@@ -762,10 +767,9 @@ MonoBehaviour:
   _deactiveIKDistance: 0.2
   _ikBlendSpeed: 10
   _walkingSwingIkWeight: 0.7
-  _enableWalkingStairsLift: 0
-  _minimumStairRise: 0.03
+  _enableWalkingStairsLift: 1
   _stairClearance: 0.04
-  _stairLiftSpeed: 2.5
+  _stairStepDuration: 0.4
   _leftFootTarget: {fileID: 1540434484}
   _rightFootTarget: {fileID: 771696027}
   _footHeightOffset: 0.1
@@ -794,8 +798,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 53947dd71c83e99469ab41c720f039d4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProceduralFootStepping
-  _footGroundOffset: 0.09
   _currentSteppingFoot: 0
+  _footGroundOffset: 0.09
   _leftFoot: {fileID: 2075271515}
   _rightFoot: {fileID: 1920394585}
   _footSpacing: 0.1
@@ -803,12 +807,14 @@ MonoBehaviour:
   _rightTargetPosition: {x: 0, y: 0, z: 0}
   _movementThreshold: 0.05
   _predictionTime: 0.18
-  _footPredictionDistance: 0.35
+  _footPredictionDistance: 0.8
   _stepDistanceThreshold: 0.15
   _leftFootNeedsStepping: 0
   _rightFootNeedsStepping: 0
+  _minimumPredictionDistance: 0.6
+  _predictionMargin: 0.1
   _stepHeight: 0.1
-  _stepDuration: 0.35
+  _stepDuration: 0.4
   _stepFollowSpeed: 8
   _showDebug: 1
   _debugSquareSize: 0.2
@@ -1941,7 +1947,7 @@ Transform:
   m_GameObject: {fileID: 979330252}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.42, y: -0.5, z: -3.84}
+  m_LocalPosition: {x: 4.7, y: -0.5, z: -3.84}
   m_LocalScale: {x: 0.4, y: 1.5, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2815,7 +2821,7 @@ Transform:
   m_GameObject: {fileID: 1435214042}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5.52, y: -0.5, z: -3.84}
+  m_LocalPosition: {x: 6.18, y: -0.5, z: -3.84}
   m_LocalScale: {x: 0.4, y: 1.5, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3539,7 +3545,7 @@ Transform:
   m_GameObject: {fileID: 2131875587}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 6.58, y: -0.5, z: -3.84}
+  m_LocalPosition: {x: 7.24, y: -0.5, z: -3.84}
   m_LocalScale: {x: 0.4, y: 1.5, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []

@@ -42,7 +42,12 @@ public class FootGroundDetection : MonoBehaviour
     [SerializeField] private float _footPlacementRaycastDistance;
     [SerializeField] private float _footPlacementRaycastHeight;
 
-    
+    [Header("Raised Floor Detection")]
+    [SerializeField] private float _miniumFloorRaise;
+    [SerializeField] private float _maximumFloorRaise;
+    [SerializeField] private float _landingHalfLength;
+    [SerializeField] private float _landingHalfWidth;
+    [SerializeField] private float _landingHeightTolerance;
 
 
 
@@ -62,7 +67,7 @@ public class FootGroundDetection : MonoBehaviour
 
     }
 
-
+    #region DetectGround
     private bool DetectGround(FootData footData)
     {
 
@@ -100,7 +105,92 @@ public class FootGroundDetection : MonoBehaviour
 
         return Physics.Raycast(rayOrigin,Vector3.down, out hit, _footPlacementRaycastDistance,_groundLayer, QueryTriggerInteraction.Ignore);
     }
+    #endregion
 
+    #region Detect Stairs
+    public bool TryFindStairLanding(Vector3 referencePosition, Vector3 direction, float detectionDistance, out RaycastHit landingHit)
+    {
+        landingHit = default;
+
+        direction.y = 0f;
+
+        if (direction.sqrMagnitude < 0.0001f || detectionDistance <= 0f)
+        {
+            return false;
+        }
+
+        direction.Normalize();
+        if (!TryGetGroundAtPosition(referencePosition, out RaycastHit supportHit))
+        {
+            return false;
+        }
+
+        Vector3 frontOrigin = supportHit.point + Vector3.up * Mathf.Max(0.01f, _miniumFloorRaise);
+
+        if (!Physics.Raycast(frontOrigin, direction, out RaycastHit frontHit, detectionDistance, _groundLayer, QueryTriggerInteraction.Ignore))
+        {
+            return false;
+        }
+
+        if (Mathf.Abs(frontHit.normal.y) > 0.2f)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            float groundSpace = _landingHalfLength + 0.02f + i * 0.04f;
+
+            Vector3 candidatePosition = frontHit.point + direction * groundSpace;
+
+            candidatePosition.y = supportHit.point.y;
+
+            if (!TryGetGroundAtPosition(candidatePosition,out RaycastHit candidateHit))
+            {
+                continue;
+            }
+
+            float rise = candidateHit.point.y - supportHit.point.y;
+
+            if (candidateHit.normal.y < 0.98f ||rise < _miniumFloorRaise || rise > _maximumFloorRaise)
+            {
+                continue;
+            }
+
+            if (!HasLandingSupport(candidateHit, direction)) continue;
+
+            landingHit = candidateHit;
+            return true;
+        }
+
+        return false;
+    
+    }
+    private bool HasLandingSupport(RaycastHit centerHit, Vector3 direction)
+    {
+        Vector3 right = Vector3.Cross(Vector3.up, direction).normalized;
+
+        for (int side = -1; side <= 1; side += 2)
+        {
+            for (int length = -1; length <= 1; length += 2)
+            {
+                Vector3 corner =centerHit.point +right * (_landingHalfWidth * side) + direction * (_landingHalfLength * length);
+
+                if (!TryGetGroundAtPosition(corner, out RaycastHit hit))
+                    return false;
+
+                if (hit.normal.y < 0.98f ||Mathf.Abs(hit.point.y - centerHit.point.y) >_landingHeightTolerance)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+    #endregion
+
+    #region FootState
     private void UpdateFootState(FootData footData)
     {
         Vector3 currentLocalPosition = transform.InverseTransformPoint(footData._footTransform.position);
@@ -137,4 +227,5 @@ public class FootGroundDetection : MonoBehaviour
             footData._state = FootState.Stepping;
         }
     }
+    #endregion
 }
