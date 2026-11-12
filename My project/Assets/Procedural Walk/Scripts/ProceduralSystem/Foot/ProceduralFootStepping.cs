@@ -18,7 +18,8 @@ public class ProceduralFootStepping : MonoBehaviour
     private FootGroundDetection _footGroundDetection;
     private RaycastHit _leftPredictedGround;
     private RaycastHit _rightPredictedGround;
-
+    private float _leftStairFrontDistance;
+    private float _rightStairFrontDistance;
     private bool _leftPredictionValid;
     private bool _rightPredictionValid;
     private Vector3 _leftFootLocalOffset;
@@ -50,6 +51,13 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private float _minimumPredictionDistance = 0.6f;
     [SerializeField] private float _predictionMargin = 0.1f;
 
+    private StairFootPriority _stairFootPriority;
+    private enum StairFootPriority
+    {
+        None,
+        Left,
+        Right
+    }
 
     [Header("Step Movement")]
     [SerializeField] private float _stepHeight;
@@ -69,6 +77,7 @@ public class ProceduralFootStepping : MonoBehaviour
     private CharacterController _characterController;
     public bool IsMoving { get; private set; }
 
+    public bool RightFootHasStairPriority => _stairFootPriority == StairFootPriority.Right;
     public bool IsLeftFootStepping => _currentSteppingFoot == FootSteppingState.LeftFootStepping;
     public bool IsRightFootStepping => _currentSteppingFoot == FootSteppingState.RightFootStepping;
     public Vector3 CurrentStepPosition => _currentStepPosition;
@@ -136,8 +145,10 @@ public class ProceduralFootStepping : MonoBehaviour
             UpdateWalKingPrediction(_leftFootLocalOffset, direction, predictionDistance, true, Color.green);
             UpdateWalKingPrediction(_rightFootLocalOffset, direction,predictionDistance,false, Color.cyan);
 
+            UpdateWalkingStairPriority();
             return;
         }
+        _stairFootPriority = StairFootPriority.None;
 
         if (_footIk.IsWalkingStairStepActive) return;
 
@@ -230,17 +241,19 @@ public class ProceduralFootStepping : MonoBehaviour
     {
         Vector3 referencePosition = isLeftFoot ? _leftFoot.position : _rightFoot.position;
 
-        bool found = _footGroundDetection.TryFindStairLanding(referencePosition, direction, distance, out RaycastHit hit);
+        bool found = _footGroundDetection.TryFindStairLanding(referencePosition, direction, distance, out RaycastHit hit, out float frontDistance);
 
         if (isLeftFoot)
         {
             _leftPredictionValid = found;
             _leftPredictedGround = hit;
+            _leftStairFrontDistance = frontDistance;
         }
         else
         {
             _rightPredictionValid = found;
             _rightPredictedGround = hit;
+            _rightStairFrontDistance = frontDistance;
         }
         if (_showDebug && found)
         {
@@ -344,6 +357,42 @@ public class ProceduralFootStepping : MonoBehaviour
 
 
     }
+    public bool TryGetPredictedGround(bool isLeftFoot, out RaycastHit hit)
+    {
+        hit = isLeftFoot ? _leftPredictedGround: _rightPredictedGround;
+
+        bool valid = isLeftFoot? _leftPredictionValid : _rightPredictionValid;
+
+        return IsMoving && valid;
+    }
+    private void UpdateWalkingStairPriority()
+    {
+        bool leftAvailable = _leftPredictionValid && !_footIk.IsLeftWalkingStairStepActive;
+
+        bool rightAvailable = _rightPredictionValid &&!_footIk.IsRightWalkingStairStepActive;
+
+        
+        if (_stairFootPriority == StairFootPriority.Left && leftAvailable) return;
+
+        if (_stairFootPriority == StairFootPriority.Right && rightAvailable) return;
+
+        if (leftAvailable && rightAvailable)
+        {
+            _stairFootPriority =_leftStairFrontDistance <= _rightStairFrontDistance? StairFootPriority.Left : StairFootPriority.Right;
+        }
+        else if (leftAvailable)
+        {
+            _stairFootPriority = StairFootPriority.Left;
+        }
+        else if (rightAvailable)
+        {
+            _stairFootPriority = StairFootPriority.Right;
+        }
+        else
+        {
+            _stairFootPriority = StairFootPriority.None;
+        }
+    }
     #endregion
     #region Debugging
     private void DrawDebugSquare(Vector3 position, Vector3 groundNormal, Color color, float size)
@@ -368,12 +417,4 @@ public class ProceduralFootStepping : MonoBehaviour
 
     #endregion
 
-    public bool TryGetPredictedGround(bool isLeftFoot, out RaycastHit hit)
-    {
-        hit = isLeftFoot ? _leftPredictedGround: _rightPredictedGround;
-
-        bool valid = isLeftFoot? _leftPredictionValid : _rightPredictionValid;
-
-        return IsMoving && valid;
-    }
 }

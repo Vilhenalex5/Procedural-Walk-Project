@@ -108,11 +108,10 @@ public class FootGroundDetection : MonoBehaviour
     #endregion
 
     #region Detect Stairs
-    public bool TryFindStairLanding(Vector3 referencePosition, Vector3 direction, float detectionDistance, out RaycastHit landingHit)
+    public bool TryFindStairLanding(Vector3 referencePosition, Vector3 direction, float detectionDistance, out RaycastHit landingHit, out float frontDistance)
     {
         landingHit = default;
-
-        direction.y = 0f;
+        frontDistance = 0f;
 
         if (direction.sqrMagnitude < 0.0001f || detectionDistance <= 0f)
         {
@@ -160,6 +159,7 @@ public class FootGroundDetection : MonoBehaviour
             if (!HasLandingSupport(candidateHit, direction)) continue;
 
             landingHit = candidateHit;
+            frontDistance = frontHit.distance;
             return true;
         }
 

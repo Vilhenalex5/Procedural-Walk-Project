@@ -104,6 +104,10 @@ public class ProceduralFootIK : MonoBehaviour
     public Vector3 LeftLockedPosition => _leftFootLock._lockedPosition;
     public Vector3 RightLockedPosition => _rightFootLock._lockedPosition;
     public bool IsWalkingStairStepActive => _enableFootPositioning && _enableWalkingStairsLift &&(_leftFootLock._walkingLiftActive || _rightFootLock._walkingLiftActive);
+    public bool IsLeftWalkingStairStepActive => _leftFootLock._walkingLiftActive;
+    public bool IsRightWalkingStairStepActive => _rightFootLock._walkingLiftActive;
+
+
 
     [Header("Debug Settings")]
     [SerializeField] private bool _enableFootPositioning = true;
@@ -149,9 +153,20 @@ public class ProceduralFootIK : MonoBehaviour
 
         if (_enableFootPositioning)
         {
-            UpdateFootPosition(_footGroundDetection.LeftFoot,_leftFootIK,_leftFootTarget, _leftFootLock, true);
+            bool rightFirst = isMoving && _footStepping.RightFootHasStairPriority;
 
-            UpdateFootPosition( _footGroundDetection.RightFoot,_rightFootIK,_rightFootTarget, _rightFootLock, false);
+            if (rightFirst)
+            {
+                UpdateFootPosition(_footGroundDetection.RightFoot, _rightFootIK, _rightFootTarget, _rightFootLock, false);
+
+                UpdateFootPosition(_footGroundDetection.LeftFoot, _leftFootIK, _leftFootTarget, _leftFootLock, true);
+            }
+            else
+            {
+                UpdateFootPosition(_footGroundDetection.LeftFoot, _leftFootIK,_leftFootTarget, _leftFootLock, true);
+
+                UpdateFootPosition( _footGroundDetection.RightFoot, _rightFootIK,_rightFootTarget, _rightFootLock, false);
+            }
 
             UpdateFootRotation(_footGroundDetection.LeftFoot, _leftFootTarget, _leftInitialRotation);
             UpdateFootRotation(_footGroundDetection.RightFoot, _rightFootTarget, _rightInitialRotation);
@@ -285,18 +300,16 @@ public class ProceduralFootIK : MonoBehaviour
 
             planarStep.y = 0f;
 
-            if (isCatchUpStep)
+            
+            if (!CanLegReachWalkingDestination(isLeftFoot, destination))
             {
-                
-                if (!CanLegReachWalkingDestination(isLeftFoot, destination)) return basePosition;
+                return basePosition;
             }
-            else
+
+            
+            if (!isCatchUpStep &&planarStep.sqrMagnitude > _maximumWalkingStepReach * _maximumWalkingStepReach)
             {
-                
-                if (planarStep.sqrMagnitude > _maximumWalkingStepReach * _maximumWalkingStepReach)
-                {
-                    return basePosition;
-                }
+                return basePosition;
             }
 
             float rise = predictedHit.point.y - footData._groundHit.point.y;
