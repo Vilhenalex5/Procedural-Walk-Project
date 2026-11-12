@@ -11,16 +11,19 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float _moveSpeed;
     [SerializeField] private float _rotationSpeed;
     [SerializeField] private float _gravity;
+    private float _stairSpeedMultiplier = 1f;
 
     [Header("References")]
     [SerializeField] private Transform _cameraTransform;
     [SerializeField] private Animator _animator;
+    private ProceduralFootIK _footIK;
 
     private CharacterController _controller;
     private float _verticalVelocity;
 
     private void Awake()
     {
+        _footIK = GetComponent<ProceduralFootIK>();
         _controller = GetComponent<CharacterController>();
 
     }
@@ -56,7 +59,7 @@ public class PlayerMovement : MonoBehaviour
 
             moveDirection = forward * input.y + right * input.x;
 
-            // Rotate towards camera direction, not movement direction.
+            
             if (forward.sqrMagnitude > 0.001f)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(forward);
@@ -77,7 +80,11 @@ public class PlayerMovement : MonoBehaviour
 
         _verticalVelocity += _gravity * Time.deltaTime;
 
-        Vector3 velocity = moveDirection * _moveSpeed;
+        float targetMultiplier = _footIK != null ? _footIK.StairMovementMultiplier : 1f;
+
+        _stairSpeedMultiplier = Mathf.MoveTowards( _stairSpeedMultiplier, targetMultiplier, 4f * Time.deltaTime);
+
+        Vector3 velocity = moveDirection * (_moveSpeed * _stairSpeedMultiplier);
         velocity.y = _verticalVelocity;
 
         _controller.Move(velocity * Time.deltaTime);

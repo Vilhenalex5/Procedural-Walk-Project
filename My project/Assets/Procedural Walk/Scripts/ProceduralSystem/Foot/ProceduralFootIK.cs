@@ -24,6 +24,11 @@ public class ProceduralFootIK : MonoBehaviour
 
         public float _walkingStepProgress;
         public float _walkingStepApex;
+        public bool _walkingSupportLocked;
+        public Vector3 _walkingSupportPosition;
+        public float _walkingContactTime;
+        public float _walkingLandingWait;
+        public bool _walkingLandingConfirmed;
 
     }
 
@@ -47,6 +52,9 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private bool _enableWalkingStairsLift;
     [SerializeField] private float _stairClearance;
     [SerializeField] private float _stairStepDuration;
+    [SerializeField, Min(0.05f)] private float _maximumWalkingStepReach = 0.35f;
+    private float _nextWalkingStepTime;
+    private int _walkingStepFinishedFrame = -1;
 
     [Header("Foot Targets")]
     [SerializeField] private Transform _leftFootTarget;
@@ -95,9 +103,22 @@ public class ProceduralFootIK : MonoBehaviour
 
     public Vector3 LeftLockedPosition => _leftFootLock._lockedPosition;
     public Vector3 RightLockedPosition => _rightFootLock._lockedPosition;
+    public bool IsWalkingStairStepActive => _enableFootPositioning && _enableWalkingStairsLift &&(_leftFootLock._walkingLiftActive || _rightFootLock._walkingLiftActive);
 
     [Header("Debug Settings")]
     [SerializeField] private bool _enableFootPositioning = true;
+
+    public float StairMovementMultiplier
+    {
+        get
+        {
+            if (!IsWalkingStairStepActive) return 1f;
+
+            FootLockData activeFoot = _leftFootLock._walkingLiftActive ? _leftFootLock: _rightFootLock;
+
+            return activeFoot._walkingStepProgress >= 1f ? 0.55f : 0.7f;
+        }
+    }
 
 
     private void Awake()
@@ -136,9 +157,9 @@ public class ProceduralFootIK : MonoBehaviour
             UpdateFootRotation(_footGroundDetection.RightFoot, _rightFootTarget, _rightInitialRotation);
         }
 
-        UpdateWalkingIkWeight(_footGroundDetection.LeftFoot, _leftFootIK, _leftDefaultIkWeight, isMoving, _enableFootPositioning && _leftFootLock._walkingLiftActive);
+        UpdateWalkingIkWeight(_footGroundDetection.LeftFoot, _leftFootIK, _leftDefaultIkWeight, isMoving, _enableFootPositioning && (_leftFootLock._walkingLiftActive || _leftFootLock._walkingSupportLocked));
 
-        UpdateWalkingIkWeight(_footGroundDetection.RightFoot, _rightFootIK, _rightDefaultIkWeight, isMoving, _enableFootPositioning && _rightFootLock._walkingLiftActive);
+        UpdateWalkingIkWeight(_footGroundDetection.RightFoot, _rightFootIK, _rightDefaultIkWeight, isMoving, _enableFootPositioning && (_rightFootLock._walkingLiftActive || _rightFootLock._walkingSupportLocked));
 
         UpdateHipsPosition();
     }
@@ -147,6 +168,13 @@ public class ProceduralFootIK : MonoBehaviour
     #region IK Weight
     private void UpdateWalkingIkWeight(FootGroundDetection.FootData footData, TwoBoneIKConstraint footIK, float defaultWeight, bool isMoving, bool walkingStepActive)
     {
+
+        if (walkingStepActive)
+        {
+            footIK.weight = 1f;
+            return;
+        }
+
         float targetWeight = defaultWeight;
 
         if (isMoving && !walkingStepActive)
@@ -200,96 +228,178 @@ public class ProceduralFootIK : MonoBehaviour
     {
         footLock._walkingLiftActive = false;
         footLock._walkingLiftConsumed = false;
-        footLock._walkingStepProgress = 0f ;
-        
+        footLock._walkingSupportLocked = false;
+        footLock._walkingStepProgress = 0f;
+        footLock._walkingContactTime = 0f;
+        footLock._walkingLandingWait = 0f;
+        footLock._walkingLandingConfirmed = false;
+
     }
 
-    private Vector3 ApplyWalkingStairLift(FootGroundDetection.FootData footData, FootLockData footLock, bool isLeftFoot, Vector3 basePosition)
+    private Vector3 ApplyWalkingStairLift(FootGroundDetection.FootData footData,FootLockData footLock,bool isLeftFoot,Vector3 basePosition)
     {
-
-       if(!_enableWalkingStairsLift || _footStepping == null)
+        if (!_enableWalkingStairsLift || _footStepping == null)
         {
             ResetWalkingLift(footLock);
             return basePosition;
         }
 
-        bool isSupporting = footData._state == FootGroundDetection.FootState.Standing;
+        FootLockData otherFootLock = isLeftFoot ? _rightFootLock : _leftFootLock;
 
-        //float supportedHeight = footData._groundHit.point.y + _footHeightOffset;
+        FootGroundDetection.FootData otherFootData =isLeftFoot? _footGroundDetection.RightFoot: _footGroundDetection.LeftFoot;
 
-        if(isSupporting && !footLock._walkingLiftActive)
+        Transform otherFootTarget =isLeftFoot ? _rightFootTarget : _leftFootTarget;
+
+        bool ownFootSupported = IsFootSupported(footData);
+        bool otherFootSupported = IsFootSupported(otherFootData);
+
+        if (ownFootSupported && !footLock._walkingLiftActive && Time.time >= _nextWalkingStepTime)
         {
             footLock._walkingLiftConsumed = false;
         }
 
-        FootLockData otherFootLock = isLeftFoot ? _rightFootLock: _leftFootLock;
+        bool footIsLowerOrEqual = footData._isOnGround &&otherFootData._isOnGround &&footData._groundHit.point.y <=otherFootData._groundHit.point.y + 0.02f;
 
-        FootGroundDetection.FootData otherFootData = isLeftFoot ? _footGroundDetection.RightFoot : _footGroundDetection.LeftFoot;
+        float liftAboveGround = footData._groundDistance - _footHeightOffset;
 
-        bool otherFootSupporting =otherFootData._isOnGround &&otherFootData._state == FootGroundDetection.FootState.Standing;
+        bool isStartingSwing =footData._isOnGround &&liftAboveGround >= 0f &&liftAboveGround <= 0.12f && footData._verticalVelocity > 0.02f;
 
-        bool footIsLowerOrEqual = footData._isOnGround && otherFootData._isOnGround &&footData._groundHit.point.y <= otherFootData._groundHit.point.y + 0.02f;
+        bool ownFootCanBegin = ownFootSupported || isStartingSwing;
 
-        bool canBeginStep = _footStepping.IsMoving && footData._isOnGround && !footLock._walkingLiftActive &&!footLock._walkingLiftConsumed &&!otherFootLock._walkingLiftActive && otherFootSupporting && footIsLowerOrEqual;
+        bool canBeginStep = _footStepping.IsMoving && Time.time >= _nextWalkingStepTime && _walkingStepFinishedFrame != Time.frameCount &&!footLock._walkingLiftActive && !footLock._walkingLiftConsumed &&
+            !otherFootLock._walkingLiftActive && ownFootCanBegin && otherFootSupported && footIsLowerOrEqual;
 
-        if (canBeginStep && _footStepping.TryGetPredictedGround(isLeftFoot, out RaycastHit predictedHit))
+        if (canBeginStep &&_footStepping.TryGetPredictedGround(isLeftFoot, out RaycastHit predictedHit))
         {
             Vector3 destination = predictedHit.point + Vector3.up * _footHeightOffset;
+
+            
+            bool isCatchUpStep =
+                otherFootLock._walkingLandingConfirmed &&otherFootSupported &&
+                footData._groundHit.point.y <otherFootData._groundHit.point.y - 0.02f &&
+                Mathf.Abs(predictedHit.point.y - otherFootData._groundHit.point.y) <= 0.035f &&
+                Mathf.Abs( destination.y -otherFootLock._walkingStepEnd.y ) <= 0.035f &&
+                Vector3.Distance( otherFootData._footTransform.position,otherFootLock._walkingStepEnd) <= 0.06f;
+
+            Vector3 planarStep = destination - footData._footTransform.position;
+
+            planarStep.y = 0f;
+
+            if (isCatchUpStep)
+            {
+                
+                if (!CanLegReachWalkingDestination(isLeftFoot, destination)) return basePosition;
+            }
+            else
+            {
+                
+                if (planarStep.sqrMagnitude > _maximumWalkingStepReach * _maximumWalkingStepReach)
+                {
+                    return basePosition;
+                }
+            }
+
+            float rise = predictedHit.point.y - footData._groundHit.point.y;
 
             float clearance = Mathf.Max(_stairClearance, _footStepping.StepHeight);
 
             float maxHeight = basePosition.y + _maxFootCorrection;
 
-            if (maxHeight > destination.y + _stairClearance)
+            if (rise > 0.02f && maxHeight > destination.y + _stairClearance)
             {
                 footLock._walkingLiftActive = true;
                 footLock._walkingLiftConsumed = true;
-
+                footLock._walkingLandingConfirmed = false;
+                otherFootLock._walkingLandingConfirmed = false;
                 footLock._walkingStepStart = basePosition;
                 footLock._walkingStepEnd = destination;
                 footLock._walkingStepProgress = 0f;
+                footLock._walkingContactTime = 0f;
+                footLock._walkingLandingWait = 0f;
 
-                footLock._walkingStepApex = Mathf.Min(Mathf.Max(basePosition.y, destination.y) + clearance, maxHeight);
+                footLock._walkingStepApex = Mathf.Min(Mathf.Max(basePosition.y, destination.y) + clearance,maxHeight);
+
+                
+                otherFootLock._walkingSupportLocked = true;
+                otherFootLock._walkingSupportPosition = otherFootData._footTransform.position;
+
+                otherFootLock._walkingSupportPosition.y = otherFootData._groundHit.point.y + _footHeightOffset;
+
+                
+                otherFootTarget.position = otherFootLock._walkingSupportPosition;
             }
         }
 
-        if (!footLock._walkingLiftActive)
-        {
-            return basePosition;
-        }
+        if (!footLock._walkingLiftActive) return basePosition;
 
         footLock._walkingStepProgress += Time.deltaTime / Mathf.Max(_stairStepDuration, 0.1f);
 
-        float t = Mathf.Clamp01(footLock._walkingStepProgress);
+        float stepProgress = Mathf.Clamp01(footLock._walkingStepProgress);
 
-        float horizontalProgress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1, t));
+        float horizontalProgress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1f, stepProgress));
 
         Vector3 position = Vector3.Lerp(footLock._walkingStepStart, footLock._walkingStepEnd, horizontalProgress);
 
-        if (t < 0.3f)
+        if (stepProgress < 0.3f)
         {
-            float liftProgress = Mathf.SmoothStep(0f, 1f, t / 0.3f);
-            position.y = Mathf.Lerp(footLock._walkingStepStart.y, footLock._walkingStepApex, liftProgress);
+            float liftProgress = Mathf.SmoothStep(0f, 1f, stepProgress / 0.3f);
+
+            position.y = Mathf.Lerp(footLock._walkingStepStart.y, footLock._walkingStepApex,liftProgress);
         }
         else
         {
-            float landingProgress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.65f, 1f, t));
-            position.y = Mathf.Lerp(footLock._walkingStepApex, footLock._walkingStepEnd.y, landingProgress);
+            float landingProgress = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.65f, 1f, stepProgress));
+
+            position.y = Mathf.Lerp(footLock._walkingStepApex,footLock._walkingStepEnd.y,landingProgress);
         }
-        if (t >= 1f)
+
+        if (stepProgress >= 1f)
         {
-            footLock._walkingLiftActive = false;
+            if (!CanLegReachWalkingDestination(isLeftFoot, footLock._walkingStepEnd))
+            {
+                FinishWalkingStairStep(footLock, otherFootLock, false);
+                return basePosition;
+            }
+
+            position = footLock._walkingStepEnd;
+
+            footLock._walkingLandingWait += Time.deltaTime;
+
+            bool reachedDestination = Vector3.Distance(footData._footTransform.position,footLock._walkingStepEnd) <= 0.05f;
+
+            bool correctGroundHeight =footData._isOnGround &&Mathf.Abs(footData._groundHit.point.y -(footLock._walkingStepEnd.y - _footHeightOffset)) <= 0.035f;
+
+            bool landed = reachedDestination &&correctGroundHeight && IsFootSupported(footData);
+
+            footLock._walkingContactTime = landed? footLock._walkingContactTime + Time.deltaTime : 0f;
+
+            if (footLock._walkingContactTime >= 0.06f)
+            {
+                FinishWalkingStairStep( footLock, otherFootLock, true);
+            }
+            else if (footLock._walkingLandingWait >= 0.8f)
+            {
+              
+                FinishWalkingStairStep(footLock, otherFootLock, false);
+            }
         }
 
         return position;
-        
-
     }
     #endregion
     #region Foot
     private void UpdateFootPosition(FootGroundDetection.FootData footData,TwoBoneIKConstraint footIK,Transform footTarget,FootLockData footLock,bool isLeftFoot)
     {
 
+        FootLockData otherFootLock = isLeftFoot ? _rightFootLock : _leftFootLock;
+
+        if (_enableWalkingStairsLift &&footLock._walkingSupportLocked &&otherFootLock._walkingLiftActive)
+        {
+            footTarget.position = footLock._walkingSupportPosition;
+            return;
+        }
+
+        footLock._walkingSupportLocked = false;
 
         bool isStepping = _footStepping != null && _footStepping.IsMoving;
 
@@ -311,12 +421,15 @@ public class ProceduralFootIK : MonoBehaviour
 
             walkingPosition = ApplyWalkingStairLift(footData, footLock, isLeftFoot, walkingPosition);
 
-            if (_footGroundDetection.TryGetGroundAtPosition(walkingPosition, out RaycastHit groundHit) && groundHit.normal.y >= 0.65f)
+            if (!footLock._walkingLiftActive &&_walkingStepFinishedFrame != Time.frameCount &&_footGroundDetection.TryGetGroundAtPosition( walkingPosition, out RaycastHit groundHit) && groundHit.normal.y >= 0.65f)
             {
                 walkingPosition.y = Mathf.Max(walkingPosition.y, groundHit.point.y + _footHeightOffset);
             }
 
-            footTarget.position = walkingPosition;
+            bool controlledStairPosition = footLock._walkingLiftActive ||_walkingStepFinishedFrame == Time.frameCount;
+
+            footTarget.position = controlledStairPosition? walkingPosition: Vector3.MoveTowards(footTarget.position,walkingPosition,Mathf.Max(0.1f, _footPositionSpeed) * Time.deltaTime);
+
             footTarget.rotation = footData._footTransform.rotation;
 
             return;
@@ -395,6 +508,50 @@ public class ProceduralFootIK : MonoBehaviour
 
         _rightFootLock._isLocked = false;
         _rightFootLock._isProceduralStepping = false;
+    }
+
+    private bool IsFootSupported(FootGroundDetection.FootData footData)
+    {
+        if (!footData._isOnGround || footData._groundHit.normal.y < 0.65f)
+        {
+            return false;
+        }
+
+        
+        return Mathf.Abs(footData._groundDistance - _footHeightOffset) <= 0.035f;
+    }
+    private bool CanLegReachWalkingDestination(bool isLeftFoot,Vector3 destination)
+    {
+        TwoBoneIKConstraint constraint = isLeftFoot ? _leftFootIK : _rightFootIK;
+
+        Transform upperLeg = constraint.data.root;
+        Transform lowerLeg = constraint.data.mid;
+        Transform foot = constraint.data.tip;
+
+        float legLength =Vector3.Distance(upperLeg.position, lowerLeg.position) + Vector3.Distance(lowerLeg.position, foot.position);
+
+        float maximumReach = legLength * _maxLegExtension;
+
+        return (destination - upperLeg.position).sqrMagnitude <= maximumReach * maximumReach;
+    }
+
+    private void FinishWalkingStairStep( FootLockData footLock,FootLockData otherFootLock, bool landed)
+    {
+        Debug.Log(
+    $"[Fim da passada] Aterrou={landed}, " +
+    $"espera={footLock._walkingLandingWait:F2}s",
+    this
+);
+
+        footLock._walkingLiftActive = false;
+        footLock._walkingLandingConfirmed = landed;
+
+        otherFootLock._walkingSupportLocked = false;
+
+        _walkingStepFinishedFrame = Time.frameCount;
+
+        
+        _nextWalkingStepTime = landed ? Time.time : Time.time + 0.5f;
     }
     #endregion
     #region Hips

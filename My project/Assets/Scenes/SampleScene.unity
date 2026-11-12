@@ -372,7 +372,7 @@ Transform:
   m_GameObject: {fileID: 185179083}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.375, y: -0.5, z: -3.84}
+  m_LocalPosition: {x: 3.375, y: -0.62, z: -3.84}
   m_LocalScale: {x: 0.4, y: 1.5, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -548,7 +548,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _moveAction: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  _moveSpeed: 0.5
+  _moveSpeed: 0.2
   _rotationSpeed: 500
   _gravity: -2
   _cameraTransform: {fileID: 1244134062}
@@ -572,39 +572,12 @@ CharacterController:
   m_Enabled: 1
   serializedVersion: 3
   m_Height: 1.8
-  m_Radius: 0.5
+  m_Radius: 0.3
   m_SlopeLimit: 45
   m_StepOffset: 0.3
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 1, z: 0}
---- !u!54 &321811214
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 321811208}
-  serializedVersion: 5
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
 --- !u!114 &321811215
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -745,9 +718,9 @@ MonoBehaviour:
   _footPlacementRaycastHeight: 1
   _miniumFloorRaise: 0.03
   _maximumFloorRaise: 0.3
-  _landingHalfLength: 0
-  _landingHalfWidth: 0
-  _landingHeightTolerance: 0
+  _landingHalfLength: 0.1
+  _landingHalfWidth: 0.04
+  _landingHeightTolerance: 0.02
   _debugMode: 0
 --- !u!114 &321811218
 MonoBehaviour:
@@ -769,7 +742,8 @@ MonoBehaviour:
   _walkingSwingIkWeight: 0.7
   _enableWalkingStairsLift: 1
   _stairClearance: 0.04
-  _stairStepDuration: 0.4
+  _stairStepDuration: 0.3
+  _maximumWalkingStepReach: 0.35
   _leftFootTarget: {fileID: 1540434484}
   _rightFootTarget: {fileID: 771696027}
   _footHeightOffset: 0.1
@@ -999,7 +973,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c10bdb03db33fb148b858a4a3b646cea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Animation.Rigging::UnityEngine.Animations.Rigging.MultiPositionConstraint
-  m_Weight: 0.5
+  m_Weight: 1
   m_Data:
     m_ConstrainedObject: {fileID: 260257403}
     m_SourceObjects:
@@ -1830,7 +1804,7 @@ Transform:
   m_GameObject: {fileID: 946035582}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -5, y: -0, z: -6.009}
+  m_LocalPosition: {x: -5.176, y: -0, z: -6.009}
   m_LocalScale: {x: 1, y: 0.5, z: 5}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1947,7 +1921,7 @@ Transform:
   m_GameObject: {fileID: 979330252}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.7, y: -0.5, z: -3.84}
+  m_LocalPosition: {x: 4.7, y: -0.62, z: -3.84}
   m_LocalScale: {x: 0.4, y: 1.5, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2821,7 +2795,7 @@ Transform:
   m_GameObject: {fileID: 1435214042}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 6.18, y: -0.5, z: -3.84}
+  m_LocalPosition: {x: 6.18, y: -0.62, z: -3.84}
   m_LocalScale: {x: 0.4, y: 1.5, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3251,7 +3225,7 @@ Transform:
   m_GameObject: {fileID: 1910619491}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -7, y: -0, z: -6.009}
+  m_LocalPosition: {x: -6.678, y: -0, z: -6.009}
   m_LocalScale: {x: 1, y: 1.5, z: 5}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3419,9 +3393,6 @@ PrefabInstance:
       addedObject: {fileID: 321811213}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 321811214}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 321811212}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
       insertIndex: -1
@@ -3545,7 +3516,7 @@ Transform:
   m_GameObject: {fileID: 2131875587}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 7.24, y: -0.5, z: -3.84}
+  m_LocalPosition: {x: 7.24, y: -0.62, z: -3.84}
   m_LocalScale: {x: 0.4, y: 1.5, z: 4}
   m_ConstrainProportionsScale: 0
   m_Children: []

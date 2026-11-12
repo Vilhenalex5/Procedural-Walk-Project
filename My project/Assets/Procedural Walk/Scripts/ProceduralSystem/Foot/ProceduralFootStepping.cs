@@ -95,7 +95,6 @@ public class ProceduralFootStepping : MonoBehaviour
 
         _previousPlayerPosition = transform.position;
 
-
     }
     private void LateUpdate()
     {
@@ -139,6 +138,8 @@ public class ProceduralFootStepping : MonoBehaviour
 
             return;
         }
+
+        if (_footIk.IsWalkingStairStepActive) return;
 
         _leftFootNeedsStepping = CheckFoot(_leftFootLocalOffset, _footIk.LeftLockedPosition, _footIk.IsLeftFootLocked, Color.green, true);
 
@@ -227,7 +228,7 @@ public class ProceduralFootStepping : MonoBehaviour
 
     private void UpdateWalKingPrediction(Vector3 localOffset, Vector3 direction, float distance, bool isLeftFoot, Color debugColor)
     {
-        Vector3 referencePosition = transform.TransformPoint(localOffset);
+        Vector3 referencePosition = isLeftFoot ? _leftFoot.position : _rightFoot.position;
 
         bool found = _footGroundDetection.TryFindStairLanding(referencePosition, direction, distance, out RaycastHit hit);
 
