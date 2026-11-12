@@ -355,6 +355,7 @@ public class ProceduralFootIK : MonoBehaviour
 
         if (stepProgress >= 1f)
         {
+            //Ajuda a nao deixar a perna para tras mas ainda nao esta a resolver 
             if (!CanLegReachWalkingDestination(isLeftFoot, footLock._walkingStepEnd))
             {
                 FinishWalkingStairStep(footLock, otherFootLock, false);
@@ -537,11 +538,6 @@ public class ProceduralFootIK : MonoBehaviour
 
     private void FinishWalkingStairStep( FootLockData footLock,FootLockData otherFootLock, bool landed)
     {
-        Debug.Log(
-    $"[Fim da passada] Aterrou={landed}, " +
-    $"espera={footLock._walkingLandingWait:F2}s",
-    this
-);
 
         footLock._walkingLiftActive = false;
         footLock._walkingLandingConfirmed = landed;

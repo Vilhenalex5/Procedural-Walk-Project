@@ -548,7 +548,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   _moveAction: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  _moveSpeed: 0.2
+  _moveSpeed: 0.1
   _rotationSpeed: 500
   _gravity: -2
   _cameraTransform: {fileID: 1244134062}
