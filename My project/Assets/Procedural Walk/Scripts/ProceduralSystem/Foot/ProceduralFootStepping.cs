@@ -48,8 +48,8 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private bool _rightFootNeedsStepping;
 
     [Header("Stairs foot Settings")]
-    [SerializeField] private float _minimumPredictionDistance = 0.6f;
-    [SerializeField] private float _predictionMargin = 0.1f;
+    [SerializeField] private float _minimumPredictionDistance;
+    [SerializeField] private float _predictionMargin;
 
     private StairFootPriority _stairFootPriority;
     private enum StairFootPriority
@@ -94,8 +94,10 @@ public class ProceduralFootStepping : MonoBehaviour
     {
         _characterController = GetComponent<CharacterController>();
         _footGroundDetection = GetComponent<FootGroundDetection>();
+
         _leftFootLocalOffset = transform.InverseTransformPoint(_leftFoot.position);
         _rightFootLocalOffset = transform.InverseTransformPoint(_rightFoot.position);
+
         _footIk = GetComponent<ProceduralFootIK>();
 
 
@@ -143,11 +145,12 @@ public class ProceduralFootStepping : MonoBehaviour
             float predictionDistance = Mathf.Clamp(bodyRadius + _predictionMargin + movementSpeed * _predictionTime, _minimumPredictionDistance, maximumDistance);
 
             UpdateWalKingPrediction(_leftFootLocalOffset, direction, predictionDistance, true, Color.green);
-            UpdateWalKingPrediction(_rightFootLocalOffset, direction,predictionDistance,false, Color.cyan);
+            UpdateWalKingPrediction(_rightFootLocalOffset, direction, predictionDistance, false, Color.cyan);
 
             UpdateWalkingStairPriority();
             return;
         }
+
         _stairFootPriority = StairFootPriority.None;
 
         if (_footIk.IsWalkingStairStepActive) return;
@@ -257,7 +260,7 @@ public class ProceduralFootStepping : MonoBehaviour
         }
         if (_showDebug && found)
         {
-            DrawDebugSquare(hit.point + Vector3.up * _footGroundOffset,hit.normal,debugColor,_debugSquareSize);
+            DrawDebugSquare(hit.point + Vector3.up * _footGroundOffset, hit.normal, debugColor, _debugSquareSize);
         }
 
     }
@@ -276,7 +279,9 @@ public class ProceduralFootStepping : MonoBehaviour
             float rightDistance = Vector3.Distance(_footIk.RightLockedPosition, _rightTargetPosition);
 
             if (leftDistance > rightDistance)
+            {
                 StartStep(FootSteppingState.LeftFootStepping);
+            }
             else
             {
                 StartStep(FootSteppingState.RightFootStepping);
@@ -359,26 +364,66 @@ public class ProceduralFootStepping : MonoBehaviour
     }
     public bool TryGetPredictedGround(bool isLeftFoot, out RaycastHit hit)
     {
-        hit = isLeftFoot ? _leftPredictedGround: _rightPredictedGround;
+        hit = isLeftFoot ? _leftPredictedGround : _rightPredictedGround;
 
-        bool valid = isLeftFoot? _leftPredictionValid : _rightPredictionValid;
+        bool valid = isLeftFoot ? _leftPredictionValid : _rightPredictionValid;
 
         return IsMoving && valid;
     }
+
+
+
+    public bool TryGetStairPrediction(bool isLeftFoot, out RaycastHit hit, out float frontDistance)
+    {
+        frontDistance = isLeftFoot ? _leftStairFrontDistance : _rightStairFrontDistance;
+
+        return TryGetPredictedGround(isLeftFoot, out hit);
+
+    }
+    public bool isStairAproachReady(RaycastHit landing, float maximumDistance)
+    {
+        if (!IsMoving)
+        {
+            return false;
+        }
+        return (_leftPredictionValid && IsSameStairInAproach(_leftPredictedGround, _leftFoot.position, landing, maximumDistance)) || (_rightPredictionValid && IsSameStairInAproach(_rightPredictedGround, _rightFoot.position, landing, maximumDistance));
+    }
+
+    private static bool IsSameStairInAproach(RaycastHit detected, Vector3 footPosition, RaycastHit landing, float maximumDistance)
+    {
+        if (detected.collider != landing.collider || Mathf.Abs(detected.point.y - landing.point.y) > 0.035f)
+        {
+            return false;
+        }
+        Vector3 difference = detected.point - footPosition;
+        difference.y = 0f;
+
+        return difference.sqrMagnitude <= maximumDistance * maximumDistance;
+    }
+    public static bool TryChooseWalkingStairFoot(bool leftReady, bool rightReady, bool preferRight, out bool isLeftFoot)
+    {
+        isLeftFoot = false;
+
+        if (!leftReady && !rightReady) return false;
+
+        isLeftFoot = leftReady && (!rightReady || !preferRight); return true;
+    }
+
+
     private void UpdateWalkingStairPriority()
     {
         bool leftAvailable = _leftPredictionValid && !_footIk.IsLeftWalkingStairStepActive;
 
-        bool rightAvailable = _rightPredictionValid &&!_footIk.IsRightWalkingStairStepActive;
+        bool rightAvailable = _rightPredictionValid && !_footIk.IsRightWalkingStairStepActive;
 
-        
+
         if (_stairFootPriority == StairFootPriority.Left && leftAvailable) return;
 
         if (_stairFootPriority == StairFootPriority.Right && rightAvailable) return;
 
         if (leftAvailable && rightAvailable)
         {
-            _stairFootPriority =_leftStairFrontDistance <= _rightStairFrontDistance? StairFootPriority.Left : StairFootPriority.Right;
+            _stairFootPriority = _leftStairFrontDistance <= _rightStairFrontDistance ? StairFootPriority.Left : StairFootPriority.Right;
         }
         else if (leftAvailable)
         {
