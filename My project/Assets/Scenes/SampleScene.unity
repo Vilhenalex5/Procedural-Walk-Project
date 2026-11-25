@@ -551,6 +551,8 @@ MonoBehaviour:
   _moveSpeed: 1.5
   _rotationSpeed: 500
   _gravity: -2
+  _animationReferenceSpeed: 1.5
+  _animationRateBlend: 8
   _cameraTransform: {fileID: 1244134062}
   _animator: {fileID: 321811210}
 --- !u!143 &321811213
@@ -711,8 +713,6 @@ MonoBehaviour:
     m_Bits: 64
   _raycastDistance: 1
   _raycastHeight: 0.3
-  _standingDistance: 0.096
-  _steppingDistance: 0.11
   _verticalVelocityThreshold: 0.25
   _footPlacementRaycastDistance: 2
   _footPlacementRaycastHeight: 1
@@ -721,6 +721,8 @@ MonoBehaviour:
   _landingHalfLength: 0.1
   _landingHalfWidth: 0.04
   _landingHeightTolerance: 0.02
+  _contactTolerance: 0
+  _pathSkin: 0
   _debugMode: 0
 --- !u!114 &321811218
 MonoBehaviour:
@@ -736,30 +738,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProceduralFootIK
   _leftFootIK: {fileID: 1429250579}
   _rightFootIK: {fileID: 661953500}
-  _fullIKDistance: 0.14
-  _deactiveIKDistance: 0.2
-  _ikBlendSpeed: 10
-  _walkingSwingIkWeight: 0.7
-  _enableWalkingStairsLift: 1
-  _stairClearance: 0.04
-  _stairStepDuration: 0.3
-  _maximumWalkingStepReach: 0.35
   _leftFootTarget: {fileID: 1540434484}
   _rightFootTarget: {fileID: 771696027}
   _footHeightOffset: 0.1
-  _maxCorrection: 0.5
-  _positionBlendSpeed: 10
+  _maxFootCorrection: 0.4
+  _enableWalkingStairsLift: 1
+  _anticipationTime: 0.12
+  _maximumPredictionDistance: 0.7
+  _swingDetectionHeight: 0.015
+  _stairClearance: 0.04
+  _verticalCorrectionSpeed: 3
+  _walkTransitionDuration: 0.12
+  _ikBlendSpeed: 10
+  _walkingSwingIkWeight: 0.7
   _footRotationSpeed: 100
   _maxLegExtension: 0.9
   _hipsTarget: {fileID: 2013081827}
-  _hipsHeightOffset: 0.1
   _hipsBlendSpeed: 10
   _maxHipsCorrection: 0.5
   _footStepping: {fileID: 321811219}
-  _footPositionSpeed: 15
-  _maxFootCorrection: 0.4
   _enableFootLocking: 1
   _enableFootPositioning: 1
+  _showWalkingTargets: 0
 --- !u!114 &321811219
 MonoBehaviour:
   m_ObjectHideFlags: 0
