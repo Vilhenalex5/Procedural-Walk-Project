@@ -37,9 +37,9 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private float _anticipationTime = 0.12f;
     [SerializeField] private float _maximumPredictionDistance = 0.7f;
     [SerializeField] private float _swingDetectionHeight = 0.015f;
-    [SerializeField, Min(0f)] private float _stairClearance = 0.04f;
-    [SerializeField, Min(0.1f)] private float _verticalCorrectionSpeed = 3f;
-    [SerializeField, Min(0.02f)] private float _walkTransitionDuration = 0.12f;
+    [SerializeField] private float _stairClearance = 0.04f;
+    [SerializeField] private float _verticalCorrectionSpeed = 3f;
+    [SerializeField] private float _walkTransitionDuration = 0.12f;
 
     [Header("IK Weight Settings")]
     [SerializeField] private float _ikBlendSpeed = 12f;
@@ -55,6 +55,9 @@ public class ProceduralFootIK : MonoBehaviour
     [SerializeField] private Transform _hipsTarget;
     [SerializeField] private float _hipsBlendSpeed = 10f;
     [SerializeField] private float _maxHipsCorrection = 0.5f;
+    [SerializeField] private float _idleHipShift;
+    [SerializeField] private float _idleHipSmoothSpeed = 5f;
+    private float _smoothedIdleHipSway;
 
     [Header("Procedural Foot Stepping")]
     [SerializeField] private ProceduralFootStepping _footStepping;
@@ -405,8 +408,24 @@ public class ProceduralFootIK : MonoBehaviour
 
         _hipsCorrection = Mathf.Lerp(_hipsCorrection, goal, 1f - Mathf.Exp(-Mathf.Max(0.1f, _hipsBlendSpeed) * FrameTime));
 
-        _hipsTarget.localPosition = _initialHipsPosition + Vector3.up * (_hipsCorrection / Mathf.Max(0.001f, Mathf.Abs(transform.lossyScale.y)));
+       Vector3 lateralOffset = Vector3.zero;
+
+        if (_footStepping != null && _hipsTarget.parent != null)
+        {
+            Vector3 characterRightInParent = _hipsTarget.parent.InverseTransformDirection(transform.right);
+
+            float targetSway = _footStepping != null ? _footStepping.IdleStepSideWeight : 0f;
+
+            float swayBlend = 1f - Mathf.Exp(-_idleHipSmoothSpeed * FrameTime);
+
+            _smoothedIdleHipSway = Mathf.Lerp(_smoothedIdleHipSway, targetSway, swayBlend);
+
+            lateralOffset = characterRightInParent * (_smoothedIdleHipSway * _idleHipShift);
+        }
+
+        _hipsTarget.localPosition = _initialHipsPosition + Vector3.up * (_hipsCorrection / Mathf.Max( 0.001f, Mathf.Abs(transform.lossyScale.y)))+ lateralOffset;
     }
+
     private float HipsOffset(TwoBoneIKConstraint leg, Transform target)
     {
         float reach = (Vector3.Distance(leg.data.root.position, leg.data.mid.position) + Vector3.Distance(leg.data.mid.position, leg.data.tip.position)) * Mathf.Clamp(_maxLegExtension, 0.8f, 1f);

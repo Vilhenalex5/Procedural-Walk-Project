@@ -74,6 +74,10 @@ public class ProceduralFootStepping : MonoBehaviour
     private float _stepProgress;
     private Vector3 _previousPlayerPosition;
 
+    [SerializeField, Range(0f, 90f)] private float _turnStepAngleThreshold;
+    private Quaternion _rotationAtLastFootReposition;
+    private bool _turnRepositionSequenceActive;
+
     private CharacterController _characterController;
     public bool IsMoving { get; private set; }
 
@@ -105,6 +109,8 @@ public class ProceduralFootStepping : MonoBehaviour
         _rightFootLocalOffset.x += _footSpacing;
 
         _previousPlayerPosition = transform.position;
+
+        _rotationAtLastFootReposition = transform.rotation;
 
     }
     private void LateUpdate()
@@ -159,13 +165,49 @@ public class ProceduralFootStepping : MonoBehaviour
 
         _rightFootNeedsStepping = CheckFoot(_rightFootLocalOffset, _footIk.RightLockedPosition, _footIk.IsRightFootLocked, Color.cyan, false);
 
-        if (_currentSteppingFoot == FootSteppingState.None)
+        bool needsStep = _leftFootNeedsStepping || _rightFootNeedsStepping;
+
+        if (_currentSteppingFoot != FootSteppingState.None)
         {
-            TryStartStep();
+            UpdateStep();
         }
         else
         {
-            UpdateStep();
+            float turnAngle = Quaternion.Angle(_rotationAtLastFootReposition, transform.rotation);
+
+            bool hasTurned = turnAngle > 0.5f;
+
+            if (!hasTurned)
+            {
+                if (needsStep)
+                {
+                    TryStartStep();
+                }
+                else
+                {
+                    _rotationAtLastFootReposition = transform.rotation;
+                }
+            }
+            else
+            {
+                if (!_turnRepositionSequenceActive && turnAngle >= _turnStepAngleThreshold && needsStep)
+                {
+                    _turnRepositionSequenceActive = true;
+                }
+
+                if (_turnRepositionSequenceActive)
+                {
+                    if (needsStep)
+                    {
+                        TryStartStep();
+                    }
+                    else
+                    {
+                        _rotationAtLastFootReposition = transform.rotation;
+                        _turnRepositionSequenceActive = false;
+                    }
+                }
+            }
         }
 
 
@@ -174,7 +216,28 @@ public class ProceduralFootStepping : MonoBehaviour
             Debug.DrawRay(_currentStepPosition, Vector3.up * 0.2f, Color.yellow);
         }
     }
+    
+    public float IdleStepSideWeight
+    {
+        get 
+        {
+            if(_currentSteppingFoot == FootSteppingState.None)
+            {
+                return 0f;
+            }
 
+            float progress = Mathf.Clamp01(_stepProgress);
+
+            float shiftIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.2f));
+
+            float shiftOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((progress - 0.8f) / 0.2f));
+
+            float side = _currentSteppingFoot == FootSteppingState.LeftFootStepping ? 1f : -1f;
+
+            return side * shiftIn * shiftOut;
+        }
+    }
+    
     #region Foot Checking position
     public bool CheckFoot(Vector3 localOffset, Vector3 lockedPosition, bool isLocked, Color debugColor, bool isLeftFoot)
     {
