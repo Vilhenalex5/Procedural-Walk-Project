@@ -751,7 +751,7 @@ MonoBehaviour:
   _walkTransitionDuration: 0.12
   _ikBlendSpeed: 10
   _walkingSwingIkWeight: 0.7
-  _footRotationSpeed: 100
+  _footRotationSpeed: 25
   _maxLegExtension: 0.9
   _hipsTarget: {fileID: 2013081827}
   _hipsBlendSpeed: 10
@@ -789,11 +789,14 @@ MonoBehaviour:
   _rightFootNeedsStepping: 0
   _minimumPredictionDistance: 0.6
   _predictionMargin: 0.1
-  _stepHeight: 0.08
-  _stepDuration: 0.4
+  _stepHeight: 0.05
+  _stepDuration: 0.3
+  _minimumStepHeight: 0.02
+  _minimumStepDuration: 0.1
+  _fullStepDistance: 0.35
   _stepFollowSpeed: 8
-  _turnStepAngleThreshold: 20
-  _turnStopSpeedThreshold: 20
+  _turnStepAngleThreshold: 10
+  _turnStopSpeedThreshold: 5
   _turnStopConfirmTime: 0.1
   _turnSupportStepDistance: 0.25
   _showDebug: 1
@@ -840,9 +843,9 @@ MonoBehaviour:
   _head: {fileID: 948345433}
   _lookCamera: {fileID: 1244134062}
   _footIK: {fileID: 321811218}
-  _maxYaw: 300
-  _maxPitch: 50
-  _followSpeed: 50
+  _maxYaw: 60
+  _maxPitch: 30
+  _followSpeed: 180
   _lookSmoothTime: 0.18
   _lookWeight: 1
 --- !u!4 &381270362 stripped

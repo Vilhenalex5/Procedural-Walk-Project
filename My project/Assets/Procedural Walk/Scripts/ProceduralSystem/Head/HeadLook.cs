@@ -7,12 +7,12 @@ public class HeadLook : MonoBehaviour
     [SerializeField] private Transform _lookCamera;
     [SerializeField] private ProceduralFootIK _footIK;
 
-    [SerializeField] private float _maxYaw = 45f;
-    [SerializeField] private float _maxPitch = 15f;
-    [SerializeField] private float _followSpeed = 180f;
-    [SerializeField] private float _lookSmoothTime = 0.18f;
+    [SerializeField] private float _maxYaw;
+    [SerializeField] private float _maxPitch;
+    [SerializeField] private float _followSpeed;
+    [SerializeField] private float _lookSmoothTime;
 
-    [SerializeField, Range(0f, 1f)] private float _lookWeight = 1f;
+    [SerializeField, Range(0f, 1f)] private float _lookWeight;
 
     private Quaternion _neutralRotationRelativeToBody;
     private Quaternion _animatedLocalRotation;
@@ -26,8 +26,6 @@ public class HeadLook : MonoBehaviour
 
     private void Awake()
     {
-        if (_head == null)
-            return;
 
         _neutralRotationRelativeToBody = Quaternion.Inverse(transform.rotation) * _head.rotation;
 
@@ -41,8 +39,6 @@ public class HeadLook : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_initialized || _head == null || _lookCamera == null)
-            return;
 
         Vector3 cameraDirection = transform.InverseTransformDirection(_lookCamera.forward);
 

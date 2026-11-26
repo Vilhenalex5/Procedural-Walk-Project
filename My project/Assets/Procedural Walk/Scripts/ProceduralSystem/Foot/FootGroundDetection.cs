@@ -257,7 +257,8 @@ public class FootGroundDetection : MonoBehaviour
     #region Body Capture
     private void EnsurePoseCapture()
     {
-        if (_animator == null || _rigBuilder == null || !_rigBuilder.isActiveAndEnabled || !_animator.isActiveAndEnabled || _leftFoot?._footTransform == null || _rightFoot?._footTransform == null || _footIK == null || _footIK.LeftFootTarget == null || _footIK.RightFootTarget == null)
+        if (_animator == null || _rigBuilder == null || !_rigBuilder.isActiveAndEnabled || 
+            !_animator.isActiveAndEnabled || _leftFoot?._footTransform == null || _rightFoot?._footTransform == null || _footIK == null || _footIK.LeftFootTarget == null || _footIK.RightFootTarget == null)
         {
             ReleasePoseCapture();
             return;

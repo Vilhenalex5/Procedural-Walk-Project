@@ -18,6 +18,8 @@ public class ProceduralFootIK : MonoBehaviour
         public float lowerGroundY;
         public FootGroundDetection.StairPrediction obstacle;
         public Quaternion rotationDelta = Quaternion.identity;
+        public Quaternion lockedRotation = Quaternion.identity;
+        public bool captureLockedRotation;
     }
 
     [Header("Foot IK Configuration")]
@@ -133,23 +135,44 @@ public class ProceduralFootIK : MonoBehaviour
     private void Update()
     {
         if (!_initialized) return;
+
         if (!_enableFootPositioning)
         {
             ClearWalkingAdaptations();
             return;
         }
-        if (_left.locked) _leftFootTarget.position = _left.lastTarget;
-        if (_right.locked) _rightFootTarget.position = _right.lastTarget;
+
+        if (_left.locked)
+        {
+            _leftFootTarget.position = _left.lastTarget;
+
+            if (!_left.captureLockedRotation && _footStepping.IsIdleSupportFoot(true))
+            {
+                _leftFootTarget.rotation = _left.lockedRotation;
+            }
+        }
+
+        if (_right.locked)
+        {
+            _rightFootTarget.position = _right.lastTarget;
+
+            if (!_right.captureLockedRotation && _footStepping.IsIdleSupportFoot(false))
+            {
+                _rightFootTarget.rotation = _right.lockedRotation;
+            }
+        }
     }
     private void LateUpdate()
     {
         if (!_initialized) return;
+
         if (!_enableFootPositioning)
         {
             _leftFootIK.weight = 0f; _rightFootIK.weight = 0f;
             ClearWalkingAdaptations();
             ResetState();
             UpdateHips(true);
+
             return;
         }
         UpdateFoot(true);
@@ -165,11 +188,17 @@ public class ProceduralFootIK : MonoBehaviour
 
     private static void ResetFoot(FootLockData foot, Vector3 target)
     {
-        foot.locked = false; foot.proceduralIdleStep = false;
-        foot.lastTarget = target; foot.wasMoving = false;
-        foot.hasObstacle = false; foot.usedObstacleThisSwing = false;
-        foot.transitionTime = 0f; foot.transitionStart = target;
+        foot.locked = false;
+        foot.proceduralIdleStep = false;
+        foot.lastTarget = target; 
+        foot.wasMoving = false;
+        foot.hasObstacle = false; 
+        foot.usedObstacleThisSwing = false;
+        foot.transitionTime = 0f;
+        foot.transitionStart = target;
         foot.rotationDelta = Quaternion.identity;
+        foot.lockedRotation = Quaternion.identity;
+        foot.captureLockedRotation = false;
     }
 
 
@@ -189,23 +218,34 @@ public class ProceduralFootIK : MonoBehaviour
     public void EndProceduralStep(bool isLeft, Vector3 lockedPosition)
     {
         FootLockData foot = isLeft ? _left : _right;
+
         foot.lockedPosition = lockedPosition;
-        foot.locked = true; foot.proceduralIdleStep = false;
+        foot.locked = true;
+        foot.proceduralIdleStep = false;
+        foot.captureLockedRotation = true;
     }
     public void ReleaseFootForWalking()
     {
-        _left.locked = false; _right.locked = false;
-        _left.proceduralIdleStep = false; _right.proceduralIdleStep = false;
+        _left.locked = false;
+        _right.locked = false;
+        _left.proceduralIdleStep = false; 
+        _right.proceduralIdleStep = false;
     }
 
     private void UpdateFoot(bool isLeft)
     {
         FootLockData foot = isLeft ? _left : _right;
+
         Transform target = isLeft ? _leftFootTarget : _rightFootTarget;
+
         TwoBoneIKConstraint leg = isLeft ? _leftFootIK : _rightFootIK;
+
         FootGroundDetection.FootData data = isLeft ? _ground.LeftFoot : _ground.RightFoot;
+
         Quaternion initialRotation = isLeft ? _leftInitialRotation : _rightInitialRotation;
+
         float defaultWeight = isLeft ? _leftDefaultWeight : _rightDefaultWeight;
+
         bool moving = _footStepping.IsMoving;
         Vector3 animated = data.AnimatedPosition;
         Quaternion rotation = data.AnimatedRotation;
@@ -225,7 +265,8 @@ public class ProceduralFootIK : MonoBehaviour
 
         if (moving)
         {
-            foot.locked = false; foot.proceduralIdleStep = false;
+            foot.locked = false; 
+            foot.proceduralIdleStep = false;
             if (_ground.AnimationPoseReady)
             {
                 float groundY = hasSurface ? surface.point.y : animated.y - FootHeightOffset - data.NaturalLift;
@@ -329,6 +370,7 @@ public class ProceduralFootIK : MonoBehaviour
                 {
                     foot.locked = true;
                     foot.lockedPosition = desired;
+                    foot.captureLockedRotation = true;
                 }
             }
         }
@@ -337,18 +379,43 @@ public class ProceduralFootIK : MonoBehaviour
         foot.lastTarget = desired;
         foot.wasMoving = moving;
 
-        if ((!moving || data.NaturalLift <= _swingDetectionHeight) && hasSurface)
+        if (!moving)
         {
-            rotation = Quaternion.FromToRotation(Vector3.up, surface.normal) * transform.rotation * initialRotation;
+            hasSurface = _ground.TryGetWalkingSurface(desired, out surface);
         }
 
-        Quaternion desiredDelta = rotation * Quaternion.Inverse(data.AnimatedRotation);
+        bool keepSupportRotation =!moving && foot.locked && !foot.captureLockedRotation && _footStepping.IsIdleSupportFoot(isLeft);
 
-        foot.rotationDelta = Quaternion.Slerp(foot.rotationDelta, desiredDelta, 1f - Mathf.Exp(-Mathf.Max(0.1f, _footRotationSpeed) * FrameTime));
+        if (keepSupportRotation)
+        {
+            target.rotation = foot.lockedRotation;
 
-        target.rotation = foot.rotationDelta * data.AnimatedRotation;
+            foot.rotationDelta =foot.lockedRotation * Quaternion.Inverse(data.AnimatedRotation);
+        }
+        else
+        {
+            if ((!moving || data.NaturalLift <= _swingDetectionHeight) && hasSurface)
+            {
+                rotation =Quaternion.FromToRotation(Vector3.up, surface.normal) * transform.rotation * initialRotation;
+            }
+
+            Quaternion desiredDelta = rotation * Quaternion.Inverse(data.AnimatedRotation);
+
+            float blend = 1f - Mathf.Exp(-Mathf.Max(0.1f, _footRotationSpeed) * FrameTime);
+
+            foot.rotationDelta = Quaternion.Slerp(foot.rotationDelta,desiredDelta,blend);
+
+            target.rotation = foot.rotationDelta * data.AnimatedRotation;
+
+            if (!moving && foot.locked)
+            {
+                foot.lockedRotation = target.rotation;
+                foot.captureLockedRotation = false;
+            }
+        }
 
         _ground.SetWalkingAdaptation(isLeft, new FootGroundDetection.WalkingAdaptation
+
         {
             enabled = moving && _ground.AnimationPoseReady,
             correction = desired.y - animated.y,

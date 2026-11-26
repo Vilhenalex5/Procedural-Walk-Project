@@ -63,6 +63,14 @@ public class ProceduralFootStepping : MonoBehaviour
     [Header("Step Movement")]
     [SerializeField] private float _stepHeight;
     [SerializeField] private float _stepDuration;
+    [SerializeField] private float _minimumStepHeight = 0.02f;
+
+    [SerializeField] private float _minimumStepDuration = 0.18f;
+
+    [SerializeField] private float _fullStepDistance = 0.35f;
+
+    private float _activeStepHeight;
+    private float _activeStepDuration;
 
     [Header("Step Smoothness")]
     [SerializeField] private float _stepFollowSpeed;
@@ -140,6 +148,11 @@ public class ProceduralFootStepping : MonoBehaviour
 
         float turnSpeed = Mathf.Abs(frameTurnAngle) / deltaTime;
         _previousTurnRotation = transform.rotation;
+
+        if (_currentSteppingFoot == FootSteppingState.None && turnSpeed > _turnStopSpeedThreshold)
+        {
+            _turnDirectionRight = frameTurnAngle > 0f;
+        }
 
         if (turnSpeed <= _turnStopSpeedThreshold)
         {
@@ -226,16 +239,8 @@ public class ProceduralFootStepping : MonoBehaviour
             }
             else
             {
-                if(!_turnRepositionSequenceActive && turnAngle >= _turnStepAngleThreshold && needsStep)
+                if (!_turnRepositionSequenceActive && turnAngle >= _turnStepAngleThreshold && needsStep)
                 {
-                    Vector3 referenceForward = _rotationAtLastFootReposition * Vector3.forward;Vector3 bodyForward = transform.forward;
-
-                    referenceForward.y = 0f;
-                    bodyForward.y = 0f;
-
-                    float signedTurn = Vector3.SignedAngle(referenceForward,bodyForward,Vector3.up);
-
-                    _turnDirectionRight = signedTurn > 0f;
                     _turnRepositionSequenceActive = true;
                 }
 
@@ -281,7 +286,26 @@ public class ProceduralFootStepping : MonoBehaviour
             return side * shiftIn * shiftOut;
         }
     }
-    
+
+    public bool IsIdleSupportFoot(bool isLeft)
+    {
+        if (IsMoving) return false;
+
+        
+        if (_currentSteppingFoot != FootSteppingState.None)
+        {
+            return isLeft ? _currentSteppingFoot == FootSteppingState.RightFootStepping: _currentSteppingFoot == FootSteppingState.LeftFootStepping;
+        }
+
+        if (!_turnRepositionSequenceActive ||_turnStopTimer >= _turnStopConfirmTime)
+        {
+            return false;
+        }
+
+        
+        return isLeft ? !_turnDirectionRight : _turnDirectionRight;
+    }
+
     #region Foot Checking position
     public bool CheckFoot(Vector3 localOffset, Vector3 lockedPosition, bool isLocked, Color debugColor, bool isLeftFoot)
     {
@@ -375,72 +399,54 @@ public class ProceduralFootStepping : MonoBehaviour
     #region Step Handling
     private void TryStartStep()
     {
+        if (_currentSteppingFoot != FootSteppingState.None)
+            return;
 
-        if (_currentSteppingFoot != FootSteppingState.None) return;
+        Vector3 leftOffset = _leftTargetPosition - _footIk.LeftLockedPosition;
 
-        if (_turnRepositionSequenceActive && _turnStopTimer < _turnStopConfirmTime)
+        Vector3 rightOffset = _rightTargetPosition - _footIk.RightLockedPosition;
+
+        leftOffset.y = 0f;
+        rightOffset.y = 0f;
+
+        float leftDistance = leftOffset.magnitude;
+        float rightDistance = rightOffset.magnitude;
+
+        bool turning = _turnRepositionSequenceActive && _turnStopTimer < _turnStopConfirmTime;
+
+        if (turning)
         {
-            
-            Vector3 leftOffset = _leftTargetPosition - _footIk.LeftLockedPosition;
+            bool supportIsLeft = !_turnDirectionRight;
 
-            Vector3 rightOffset = _rightTargetPosition - _footIk.RightLockedPosition;
+            bool supportNeedsStep = supportIsLeft ? _leftFootNeedsStepping : _rightFootNeedsStepping;
 
-            leftOffset.y = 0f;
-            rightOffset.y = 0f;
+            bool freeNeedsStep = supportIsLeft ? _rightFootNeedsStepping : _leftFootNeedsStepping;
 
-            float supportLimit = Mathf.Max(_stepDistanceThreshold,_turnSupportStepDistance);
+            bool supportLocked = supportIsLeft ? _footIk.IsLeftFootLocked : _footIk.IsRightFootLocked;
 
-            
-            if (_turnDirectionRight && _leftFootNeedsStepping &&leftOffset.magnitude >= supportLimit)
+            bool freeLocked = supportIsLeft ? _footIk.IsRightFootLocked : _footIk.IsLeftFootLocked;
+
+            float supportDistance = supportIsLeft ? leftDistance : rightDistance;
+
+            float supportLimit = Mathf.Max(_stepDistanceThreshold + 0.01f,_turnSupportStepDistance);
+
+            if (supportNeedsStep && supportDistance >= supportLimit && freeLocked)
             {
-                StartStep(FootSteppingState.LeftFootStepping);
+                StartStep(supportIsLeft ? FootSteppingState.LeftFootStepping : FootSteppingState.RightFootStepping);
             }
-            else if (!_turnDirectionRight && _rightFootNeedsStepping && rightOffset.magnitude >= supportLimit)
-            {
-                StartStep(FootSteppingState.RightFootStepping);
-            }
             
-            else if (_turnDirectionRight && _rightFootNeedsStepping)
+            else if (freeNeedsStep && supportLocked)
             {
-                StartStep(FootSteppingState.RightFootStepping);
-            }
-            else if (!_turnDirectionRight && _leftFootNeedsStepping)
-            {
-                StartStep(FootSteppingState.LeftFootStepping);
+                StartStep(supportIsLeft ? FootSteppingState.RightFootStepping : FootSteppingState.LeftFootStepping);
             }
 
             return;
         }
 
+        
         if (_leftFootNeedsStepping && _rightFootNeedsStepping)
         {
-            Vector3 previousForward = _rotationAtLastFootReposition * Vector3.forward;
-            Vector3 currentForward = transform.forward;
-
-            previousForward.y = 0f;
-            currentForward.y = 0f;
-
-            float signedTurn = Vector3.SignedAngle(previousForward, currentForward, Vector3.up);
-
-
-            if (signedTurn > 0f && _rightFootNeedsStepping)
-            {
-                StartStep(FootSteppingState.RightFootStepping);
-            }
-
-            else if (signedTurn < 0f && _leftFootNeedsStepping)
-            {
-                StartStep(FootSteppingState.LeftFootStepping);
-            }
-
-            else
-            {
-                
-                float leftDistance = Vector3.Distance(_footIk.LeftLockedPosition, _leftTargetPosition);
-                float rightDistance = Vector3.Distance(_footIk.RightLockedPosition, _rightTargetPosition);
-
-                StartStep(leftDistance > rightDistance? FootSteppingState.LeftFootStepping : FootSteppingState.RightFootStepping);
-            }
+            StartStep(leftDistance > rightDistance ? FootSteppingState.LeftFootStepping : FootSteppingState.RightFootStepping);
         }
         else if (_leftFootNeedsStepping)
         {
@@ -470,6 +476,25 @@ public class ProceduralFootStepping : MonoBehaviour
             _stepTargetPosition = _rightTargetPosition;
         }
 
+        Vector3 displacement = _stepTargetPosition - _stepStartPosition;
+        displacement.y = 0f;
+
+        float shortDistance = Mathf.Max(0f, _stepDistanceThreshold);
+        float fullDistance = Mathf.Max(shortDistance + 0.01f,_fullStepDistance);
+
+        
+        float size = Mathf.InverseLerp(shortDistance,fullDistance,displacement.magnitude);
+
+        float minimumHeight = Mathf.Max(0f, _minimumStepHeight);
+        float maximumHeight = Mathf.Max(minimumHeight, _stepHeight);
+
+        float minimumDuration = Mathf.Max(0.01f, _minimumStepDuration);
+        float maximumDuration = Mathf.Max(minimumDuration, _stepDuration);
+
+        _activeStepHeight = Mathf.Lerp(minimumHeight,maximumHeight,size);
+
+        _activeStepDuration = Mathf.Lerp(minimumDuration,maximumDuration,size);
+
         _smoothedStepTarget = _stepTargetPosition;
 
         _currentStepPosition = _stepStartPosition;
@@ -492,7 +517,7 @@ public class ProceduralFootStepping : MonoBehaviour
         _smoothedStepTarget = Vector3.Lerp(_smoothedStepTarget, desiredTarget, targetBlend);
 
 
-        _stepProgress += Time.deltaTime / Mathf.Max(_stepDuration, 0.01f);
+        _stepProgress += Time.deltaTime / Mathf.Max(_activeStepDuration, 0.01f);
 
         float clampedProgress = Mathf.Clamp01(_stepProgress);
 
@@ -500,7 +525,7 @@ public class ProceduralFootStepping : MonoBehaviour
 
         Vector3 stepPosition = Vector3.Lerp(_stepStartPosition, _smoothedStepTarget, smoothProgress);
 
-        float heightOffset = Mathf.Sin(clampedProgress * Mathf.PI) * _stepHeight;
+        float heightOffset = Mathf.Sin(clampedProgress * Mathf.PI) * _activeStepHeight;
 
         _currentStepPosition = stepPosition + Vector3.up * heightOffset;
 
