@@ -793,6 +793,8 @@ MonoBehaviour:
   _stepDuration: 0.4
   _stepFollowSpeed: 8
   _turnStepAngleThreshold: 20
+  _turnStopSpeedThreshold: 5
+  _turnStopConfirmTime: 0.2
   _showDebug: 1
   _debugSquareSize: 0.2
 --- !u!54 &321811220

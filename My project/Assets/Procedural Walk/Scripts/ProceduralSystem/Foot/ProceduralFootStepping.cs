@@ -5,6 +5,7 @@ public class ProceduralFootStepping : MonoBehaviour
 {
     [Header("Procedural Step State")]
     [SerializeField] private FootSteppingState _currentSteppingFoot = FootSteppingState.None;
+    
     private enum FootSteppingState
     {
         None,
@@ -67,14 +68,20 @@ public class ProceduralFootStepping : MonoBehaviour
     [SerializeField] private float _stepFollowSpeed;
 
     private Vector3 _smoothedStepTarget;
-
     private Vector3 _stepStartPosition;
     private Vector3 _stepTargetPosition;
     private Vector3 _currentStepPosition;
     private float _stepProgress;
     private Vector3 _previousPlayerPosition;
 
+    [Header("Idle Rotation Steps")]
     [SerializeField, Range(0f, 90f)] private float _turnStepAngleThreshold;
+    [SerializeField] private float _turnStopSpeedThreshold = 5f;
+    [SerializeField] private float _turnStopConfirmTime = 0.12f;
+
+    private Quaternion _previousTurnRotation;
+    private float _turnStopTimer;
+    private bool _turnDirectionRight;
     private Quaternion _rotationAtLastFootReposition;
     private bool _turnRepositionSequenceActive;
 
@@ -111,12 +118,36 @@ public class ProceduralFootStepping : MonoBehaviour
         _previousPlayerPosition = transform.position;
 
         _rotationAtLastFootReposition = transform.rotation;
+        _previousTurnRotation = transform.rotation;
 
     }
     private void LateUpdate()
     {
         _leftPredictionValid = false;
         _rightPredictionValid = false;
+
+        float deltaTime = Mathf.Max(Time.deltaTime, 0.0001f);
+
+        Vector3 previousForward = _previousTurnRotation * Vector3.forward;
+        Vector3 currentForward = transform.forward;
+
+        previousForward.y = 0f;
+        currentForward.y = 0f;
+
+        float frameTurnAngle =
+        Vector3.SignedAngle(previousForward, currentForward, Vector3.up);
+
+        float turnSpeed = Mathf.Abs(frameTurnAngle) / deltaTime;
+        _previousTurnRotation = transform.rotation;
+
+        if (turnSpeed <= _turnStopSpeedThreshold)
+        {
+            _turnStopTimer += deltaTime;
+        }
+        else
+        {
+            _turnStopTimer = 0f;
+        }
 
         Vector3 movement = transform.position - _previousPlayerPosition;
         movement.y = 0f;
@@ -132,6 +163,10 @@ public class ProceduralFootStepping : MonoBehaviour
 
             _currentSteppingFoot = FootSteppingState.None;
             _stepProgress = 0f;
+            _turnRepositionSequenceActive = false;
+            _turnStopTimer = 0f;
+            _previousTurnRotation = transform.rotation;
+            _rotationAtLastFootReposition = transform.rotation;
 
             _leftFootNeedsStepping = false;
             _rightFootNeedsStepping = false;
@@ -190,8 +225,16 @@ public class ProceduralFootStepping : MonoBehaviour
             }
             else
             {
-                if (!_turnRepositionSequenceActive && turnAngle >= _turnStepAngleThreshold && needsStep)
+                if(!_turnRepositionSequenceActive && turnAngle >= _turnStepAngleThreshold && needsStep)
                 {
+                    Vector3 referenceForward = _rotationAtLastFootReposition * Vector3.forward;Vector3 bodyForward = transform.forward;
+
+                    referenceForward.y = 0f;
+                    bodyForward.y = 0f;
+
+                    float signedTurn = Vector3.SignedAngle(referenceForward,bodyForward,Vector3.up);
+
+                    _turnDirectionRight = signedTurn > 0f;
                     _turnRepositionSequenceActive = true;
                 }
 
@@ -332,22 +375,50 @@ public class ProceduralFootStepping : MonoBehaviour
     private void TryStartStep()
     {
 
-        if (_currentSteppingFoot != FootSteppingState.None)
-            return;
+        if (_currentSteppingFoot != FootSteppingState.None) return;
 
-        if (_leftFootNeedsStepping && _rightFootNeedsStepping)
+        if (_turnRepositionSequenceActive &&_turnStopTimer < _turnStopConfirmTime)
         {
-
-            float leftDistance = Vector3.Distance(_footIk.LeftLockedPosition, _leftTargetPosition);
-            float rightDistance = Vector3.Distance(_footIk.RightLockedPosition, _rightTargetPosition);
-
-            if (leftDistance > rightDistance)
+            if (_turnDirectionRight && _rightFootNeedsStepping)
+            {
+                StartStep(FootSteppingState.RightFootStepping);
+            }
+            else if (!_turnDirectionRight && _leftFootNeedsStepping)
             {
                 StartStep(FootSteppingState.LeftFootStepping);
             }
-            else
+
+            return;
+        }
+
+        if (_leftFootNeedsStepping && _rightFootNeedsStepping)
+        {
+            Vector3 previousForward = _rotationAtLastFootReposition * Vector3.forward;
+            Vector3 currentForward = transform.forward;
+
+            previousForward.y = 0f;
+            currentForward.y = 0f;
+
+            float signedTurn = Vector3.SignedAngle(previousForward, currentForward, Vector3.up);
+
+
+            if (signedTurn > 0f && _rightFootNeedsStepping)
             {
                 StartStep(FootSteppingState.RightFootStepping);
+            }
+
+            else if (signedTurn < 0f && _leftFootNeedsStepping)
+            {
+                StartStep(FootSteppingState.LeftFootStepping);
+            }
+
+            else
+            {
+                
+                float leftDistance = Vector3.Distance(_footIk.LeftLockedPosition, _leftTargetPosition);
+                float rightDistance = Vector3.Distance(_footIk.RightLockedPosition, _rightTargetPosition);
+
+                StartStep(leftDistance > rightDistance? FootSteppingState.LeftFootStepping : FootSteppingState.RightFootStepping);
             }
         }
         else if (_leftFootNeedsStepping)
@@ -359,6 +430,7 @@ public class ProceduralFootStepping : MonoBehaviour
             StartStep(FootSteppingState.RightFootStepping);
         }
     }
+
     private void StartStep(FootSteppingState steppingState)
     {
         _currentSteppingFoot = steppingState;
