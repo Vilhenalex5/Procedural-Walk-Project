@@ -76,8 +76,9 @@ public class ProceduralFootStepping : MonoBehaviour
 
     [Header("Idle Rotation Steps")]
     [SerializeField, Range(0f, 90f)] private float _turnStepAngleThreshold;
-    [SerializeField] private float _turnStopSpeedThreshold = 5f;
-    [SerializeField] private float _turnStopConfirmTime = 0.12f;
+    [SerializeField] private float _turnStopSpeedThreshold;
+    [SerializeField] private float _turnStopConfirmTime;
+    [SerializeField] private float _turnSupportStepDistance;
 
     private Quaternion _previousTurnRotation;
     private float _turnStopTimer;
@@ -170,7 +171,7 @@ public class ProceduralFootStepping : MonoBehaviour
 
             _leftFootNeedsStepping = false;
             _rightFootNeedsStepping = false;
-
+            
             _footIk.ReleaseFootForWalking();
 
             Vector3 direction = movement.normalized;
@@ -377,9 +378,29 @@ public class ProceduralFootStepping : MonoBehaviour
 
         if (_currentSteppingFoot != FootSteppingState.None) return;
 
-        if (_turnRepositionSequenceActive &&_turnStopTimer < _turnStopConfirmTime)
+        if (_turnRepositionSequenceActive && _turnStopTimer < _turnStopConfirmTime)
         {
-            if (_turnDirectionRight && _rightFootNeedsStepping)
+            
+            Vector3 leftOffset = _leftTargetPosition - _footIk.LeftLockedPosition;
+
+            Vector3 rightOffset = _rightTargetPosition - _footIk.RightLockedPosition;
+
+            leftOffset.y = 0f;
+            rightOffset.y = 0f;
+
+            float supportLimit = Mathf.Max(_stepDistanceThreshold,_turnSupportStepDistance);
+
+            
+            if (_turnDirectionRight && _leftFootNeedsStepping &&leftOffset.magnitude >= supportLimit)
+            {
+                StartStep(FootSteppingState.LeftFootStepping);
+            }
+            else if (!_turnDirectionRight && _rightFootNeedsStepping && rightOffset.magnitude >= supportLimit)
+            {
+                StartStep(FootSteppingState.RightFootStepping);
+            }
+            
+            else if (_turnDirectionRight && _rightFootNeedsStepping)
             {
                 StartStep(FootSteppingState.RightFootStepping);
             }

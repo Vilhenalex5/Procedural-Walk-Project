@@ -781,7 +781,7 @@ MonoBehaviour:
   _footSpacing: 0.1
   _leftTargetPosition: {x: 0, y: 0, z: 0}
   _rightTargetPosition: {x: 0, y: 0, z: 0}
-  _movementThreshold: 0.05
+  _movementThreshold: 0.01
   _predictionTime: 0.18
   _footPredictionDistance: 0.8
   _stepDistanceThreshold: 0.15
@@ -793,8 +793,9 @@ MonoBehaviour:
   _stepDuration: 0.4
   _stepFollowSpeed: 8
   _turnStepAngleThreshold: 20
-  _turnStopSpeedThreshold: 5
-  _turnStopConfirmTime: 0.2
+  _turnStopSpeedThreshold: 20
+  _turnStopConfirmTime: 0.1
+  _turnSupportStepDistance: 0.25
   _showDebug: 1
   _debugSquareSize: 0.2
 --- !u!54 &321811220
@@ -824,6 +825,24 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &321811221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 321811208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a74f2ccb1144fb64c82c27eca96be4a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeadLook
+  _head: {fileID: 948345433}
+  _lookCamera: {fileID: 1244134062}
+  _footIK: {fileID: 321811218}
+  _maxYaw: 100
+  _maxPitch: 10
+  _followSpeed: 18
 --- !u!4 &381270362 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8255111157037086696, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
@@ -2863,7 +2882,7 @@ MonoBehaviour:
   _target: {fileID: 321811211}
   _distance: 4
   _height: 1.5
-  _sensitivity: 0.1
+  _sensitivity: 0.05
   _stickSensitivity: 140
   _minPitch: -30
   _maxPitch: 65
@@ -3784,6 +3803,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 321811220}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 321811221}
   m_SourcePrefab: {fileID: 100100000, guid: 0809c0bcafa0d7e488bf2af7049e704d, type: 3}
 --- !u!1 &2131875587
 GameObject:

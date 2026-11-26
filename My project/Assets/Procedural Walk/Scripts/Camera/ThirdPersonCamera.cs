@@ -17,6 +17,9 @@ public class ThirdPersonCamera : MonoBehaviour
     [SerializeField] private float _minPitch = -30f;
     [SerializeField] private float _maxPitch = 65f;
 
+    
+
+
     private float _yaw;
     private float _pitch;
 

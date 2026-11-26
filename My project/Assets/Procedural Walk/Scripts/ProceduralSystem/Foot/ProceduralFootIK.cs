@@ -399,6 +399,29 @@ public class ProceduralFootIK : MonoBehaviour
     {
         return Mathf.MoveTowards(current, desired, Mathf.Max(0f, speed) * Mathf.Max(0f, deltaTime));
     }
+
+
+    public bool TryGetStairLookTarget(out Vector3 point)
+    {
+        point = default;
+
+        if(!_enableFootPositioning || !_enableWalkingStairsLift || !_footStepping.IsMoving)
+        {
+            return false;
+        }
+        if(!_left.hasObstacle && !_right.hasObstacle)
+        {
+            return false;
+        }
+
+        bool useleft = _left.hasObstacle && (!_right.hasObstacle ||
+             (_left.obstacle.landing.point - transform.position).sqrMagnitude <= 
+                (_right.obstacle.landing.point - transform.position).sqrMagnitude);
+
+        point = useleft ? _left.obstacle.landing.point : _right.obstacle.landing.point;
+
+        return true;
+    }
     #region Hips
     private void UpdateHips(bool reset)
     {
