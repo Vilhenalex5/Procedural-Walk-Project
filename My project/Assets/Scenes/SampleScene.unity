@@ -789,7 +789,7 @@ MonoBehaviour:
   _rightFootNeedsStepping: 0
   _minimumPredictionDistance: 0.6
   _predictionMargin: 0.1
-  _stepHeight: 0.1
+  _stepHeight: 0.08
   _stepDuration: 0.4
   _stepFollowSpeed: 8
   _turnStepAngleThreshold: 20
