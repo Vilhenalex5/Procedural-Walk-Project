@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.Animations.Rigging;
+using UnityEngine.InputSystem;
 
 
 [DefaultExecutionOrder(-150)]
@@ -29,6 +30,7 @@ public class ProceduralArmIK : MonoBehaviour
 
     [Header("Detection References")]
     [SerializeField] private LayerMask _wallLayer;
+    [SerializeField] private LayerMask _handRailLayer;
     [SerializeField] private ArmData _leftHand = new ArmData { _scanDirection = Vector3.left,  _preparationOffset = new Vector3(-0.5f, -0.5f, 0.5f) };
     [SerializeField] private ArmData _rightHand = new ArmData { _scanDirection = Vector3.right, _preparationOffset = new Vector3(0.5f, -0.5f, 0.5f) };
 
@@ -37,6 +39,12 @@ public class ProceduralArmIK : MonoBehaviour
     [SerializeField] private float _handOffset;
     [SerializeField] private float _smoothSpeed;
     [SerializeField] private float _contactReachRatio;
+
+    [Header("Interaction Settings")]
+    [SerializeField] private InputAction _interactAction;
+    [SerializeField] private float _interactionDistance;
+    [SerializeField] private Vector3 _interactionBoxSize;
+    [SerializeField] private GameObject _interactionUi;
 
     private void Start()
     {
@@ -74,17 +82,26 @@ public class ProceduralArmIK : MonoBehaviour
 
         Vector3 origin = data.root.position + transform.TransformDirection(arm._zoneScanOffset);
 
-        bool foundWall = Physics.Raycast(origin,direction,out RaycastHit hit,detectionDistance,_wallLayer,QueryTriggerInteraction.Ignore);
+        bool isHandrail = TryGetHandrailContact(origin, direction,detectionDistance, armLength, out RaycastHit hit);
 
-        foundWall = foundWall && Mathf.Abs(hit.normal.y) < 0.5f;
+        bool foundContact = isHandrail;
 
+        //bool foundWall = Physics.Raycast(origin,direction,out RaycastHit hit,detectionDistance,_wallLayer,QueryTriggerInteraction.Ignore);
+
+        //foundWall = foundWall && Mathf.Abs(hit.normal.y) < 0.5f;
+
+        if (!foundContact)
+        {
+            foundContact = Physics.Raycast(origin, direction, out hit, detectionDistance, _wallLayer, QueryTriggerInteraction.Ignore);
+            foundContact = foundContact && Mathf.Abs(hit.normal.y) < 0.5f;
+        }
         float desiredWeight = 0f;
         float contact = 0f;
         Vector3 desiredPosition = arm._targetPosition;
 
         
 
-        if (foundWall)
+        if (foundContact)
         {
 
             Vector3 contactPosition = hit.point + hit.normal * Mathf.Max(0f, _handOffset);
@@ -97,10 +114,17 @@ public class ProceduralArmIK : MonoBehaviour
             Vector3 preparationOffset = Vector3.ClampMagnitude(arm._preparationOffset, 0.75f) * armLength;
             Vector3 preparationPosition = data.root.position + transform.TransformDirection(preparationOffset);
 
+            float contactDistance;
 
-            float contactDistance = armLength * Mathf.Clamp(_contactReachRatio, 0.5f, 0.9f);
+            if (isHandrail)
+            {
+                contactDistance = reachDistance * 0.95f;
+            }
+            else
+            {
+                contactDistance = Mathf.Min(armLength * Mathf.Clamp(_contactReachRatio, 0.5f, 0.9f), reachDistance * 0.98f);
+            }
 
-            
             contact = Mathf.SmoothStep(0f, 1f,Mathf.InverseLerp(reachDistance, contactDistance, distance));
             desiredPosition = Vector3.Lerp(preparationPosition, contactPosition, contact);
 
@@ -108,7 +132,7 @@ public class ProceduralArmIK : MonoBehaviour
 
         float blendSpeed = 1f - Mathf.Exp(-_smoothSpeed * Time.deltaTime);
 
-        if (foundWall && desiredWeight > 0f)
+        if (foundContact && desiredWeight > 0f)
         {
             if(!arm._hasTarget)
             {
@@ -124,7 +148,7 @@ public class ProceduralArmIK : MonoBehaviour
             arm._targetLocalPosition = Vector3.Lerp(arm._targetLocalPosition,desiredLocalPosition,blendSpeed);
 
             Quaternion preparationToRotate = transform.rotation * arm._preparationRotation;
-            Quaternion contactRotation = GetContactRotation(arm, hit.normal);
+            Quaternion contactRotation = GetContactRotation(arm, hit.normal, isHandrail);
 
             Quaternion desiredRotation = Quaternion.Slerp(preparationToRotate, contactRotation, contact);
             arm._targetRotation = Quaternion.Slerp(arm._targetRotation, desiredRotation, blendSpeed);
@@ -144,9 +168,48 @@ public class ProceduralArmIK : MonoBehaviour
         }
 
     }
+    private bool TryGetHandrailContact(Vector3 origin, Vector3 sideDirection,float detectionDistance, float armLength, out RaycastHit hit)
+    {
+        hit = default;
+        sideDirection = Vector3.ProjectOnPlane(sideDirection, Vector3.up);
 
-    
-    private Quaternion GetContactRotation(ArmData arm, Vector3 normal)
+        if (_handRailLayer.value == 0 || sideDirection.sqrMagnitude < 0.0001f ||armLength <= 0.001f) return false;
+
+        sideDirection.Normalize();
+
+        float span = Mathf.Min(detectionDistance, armLength + 0.35f);
+
+        Vector3 center = origin + sideDirection * (span * 0.5f) + Vector3.up * (armLength * 0.4f);
+        Quaternion orientation = Quaternion.LookRotation(Vector3.Cross(sideDirection, Vector3.up), Vector3.up);
+
+        bool found = Physics.BoxCast(center, new Vector3(span * 0.5f, 0.015f, 0.05f), Vector3.down,out hit, orientation, armLength * 1.6f,_handRailLayer, QueryTriggerInteraction.Ignore);
+
+        return found && hit.normal.y > 0.35f;
+    }
+    public void TryGetInteractable()
+    {
+        if(Physics.BoxCast(transform.position, _interactionBoxSize, transform.forward, out RaycastHit hit, transform.rotation, _interactionDistance))
+        {
+            if (hit.collider.TryGetComponent(out IInteractable interactable))
+            {
+                _interactionUi.SetActive(true);
+                if(_interactAction.triggered)
+                {
+                    interactable.Interact();
+                }
+
+               
+            }
+            else
+            {
+                _interactionUi.SetActive(false);
+
+            }
+        }
+
+    }
+
+    private Quaternion GetContactRotation(ArmData arm, Vector3 normal, bool isHandrail)
     {
         Vector3 palmAxis;
 
@@ -179,9 +242,18 @@ public class ProceduralArmIK : MonoBehaviour
         }
 
         Vector3 towardsWall = -normal.normalized;
-        Vector3 fingersUp = Vector3.ProjectOnPlane(transform.up, towardsWall);
 
-        
+        Vector3 referenceDirection = isHandrail ? transform.forward : transform.up;
+
+        Vector3 fingersUp = Vector3.ProjectOnPlane(referenceDirection, towardsWall);
+
+        if (fingersUp.sqrMagnitude < 0.0001f)
+        {
+            referenceDirection = Mathf.Abs(Vector3.Dot(towardsWall, Vector3.up)) < 0.9f? Vector3.up: Vector3.right;
+
+            fingersUp = Vector3.ProjectOnPlane(referenceDirection, towardsWall);
+        }
+
         Quaternion boneFrame = Quaternion.LookRotation(palmAxis, fingerAxis.normalized);
         Quaternion wallFrame = Quaternion.LookRotation(towardsWall, fingersUp.normalized);
         return wallFrame * Quaternion.Inverse(boneFrame);

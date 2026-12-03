@@ -70,7 +70,7 @@ public class PlayerMovement : MonoBehaviour
 
         input = Vector2.ClampMagnitude(input, 1f);
 
-        Vector3 moveDirection = new Vector3(input.x, 0f, input.y);
+        Vector3 moveDirection = new Vector3(0f, 0f, input.y);
 
         if (_cameraTransform != null)
         {
@@ -83,7 +83,7 @@ public class PlayerMovement : MonoBehaviour
             forward.Normalize();
             right.Normalize();
 
-            moveDirection = forward * input.y + right * input.x;
+            moveDirection = forward * input.y;
 
 
             if (forward.sqrMagnitude > 0.001f)
