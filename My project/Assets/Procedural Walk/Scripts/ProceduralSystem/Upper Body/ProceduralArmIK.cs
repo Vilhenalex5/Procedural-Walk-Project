@@ -1,5 +1,8 @@
+using JetBrains.Annotations;
 using System;
 using System.Runtime.CompilerServices;
+using Unity.Burst.Intrinsics;
+using Unity.VisualScripting.Dependencies.Sqlite;
 using UnityEngine;
 using UnityEngine.Animations.Rigging;
 using UnityEngine.InputSystem;
@@ -41,11 +44,20 @@ public class ProceduralArmIK : MonoBehaviour
     [SerializeField] private float _contactReachRatio;
 
     [Header("Interaction Settings")]
-    [SerializeField] private InputAction _interactAction;
+    [SerializeField] private InputActionReference _interactAction;
     [SerializeField] private float _interactionDistance;
     [SerializeField] private Vector3 _interactionBoxSize;
     [SerializeField] private GameObject _interactionUi;
+    private bool _isInteracting;
+    private bool _isReturning;
+    private IInteractable _activeInteractable;
+    private Collider _interactionCollider;
+    private Vector3 _interactionPoint;
 
+    private void OnEnable()
+    {
+        _interactAction?.action?.Enable();
+    }
     private void Start()
     {
         InitializeArm(_leftHand, -1f);
@@ -54,7 +66,12 @@ public class ProceduralArmIK : MonoBehaviour
     private void Update()
     {
         UpdateArm(_leftHand);
-        UpdateArm(_rightHand);
+        TryGetInteractable();
+
+        if(!_isInteracting)
+        {
+            UpdateArm(_rightHand);
+        }
     }
 
     private void InitializeArm(ArmData arm, float side)
@@ -186,28 +203,113 @@ public class ProceduralArmIK : MonoBehaviour
 
         return found && hit.normal.y > 0.35f;
     }
+
+
     public void TryGetInteractable()
     {
-        if(Physics.BoxCast(transform.position, _interactionBoxSize, transform.forward, out RaycastHit hit, transform.rotation, _interactionDistance))
+        if (_isInteracting)
         {
-            if (hit.collider.TryGetComponent(out IInteractable interactable))
-            {
-                _interactionUi.SetActive(true);
-                if(_interactAction.triggered)
-                {
-                    interactable.Interact();
-                }
+            UpdateInteraction();
+            return;
+        }
+        Vector3 origin = transform.position + transform.up;
+        Vector3 center = origin + transform.forward * (_interactionBoxSize.z * 0.5f);
 
-               
-            }
-            else
-            {
-                _interactionUi.SetActive(false);
+        float armLength = Vector3.Distance(_rightHand._constraint.data.root.position, _rightHand._constraint.data.mid.position) + Vector3.Distance(_rightHand._constraint.data.mid.position, _rightHand._constraint.data.tip.position);
 
+        float reachDistance = armLength;
+
+        float blendSpeed = 1f - Mathf.Exp(-15 * Time.deltaTime);
+
+        Collider[] colliders = Physics.OverlapBox(center,_interactionBoxSize * 0.5f,transform.rotation,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+
+        IInteractable interactable = null;
+        Collider interactionCollider = null;
+
+        foreach (Collider candidate in colliders)
+        {
+            interactable = candidate.GetComponentInParent<IInteractable>();
+
+            if (interactable != null)
+            {
+                interactionCollider = candidate;
+                break;
             }
         }
 
+        bool canInteract = interactable != null;
+
+        
+        float distanceToInteractable = canInteract ? Vector3.Distance(_rightHand._constraint.data.root.position, interactionCollider.ClosestPoint(_rightHand._constraint.data.tip.position)) : 0f;
+
+        bool canReach = canInteract && distanceToInteractable <= reachDistance;
+
+        _interactionUi.SetActive(canReach);
+
+        if (!canInteract ||_interactAction == null ||_interactAction.action == null) return;
+        if (_interactAction.action.triggered && canReach)
+        {
+            _isInteracting = true;
+            _isReturning = false;
+
+            _activeInteractable = interactable;
+            _interactionCollider = interactionCollider;
+
+            
+            Vector3 contactPoint = interactionCollider.ClosestPoint(_rightHand._constraint.data.tip.position);
+
+            _interactionPoint =interactionCollider.transform.InverseTransformPoint(contactPoint);
+
+            _rightHand._targetLocalPosition =transform.InverseTransformPoint(_rightHand._constraint.data.tip.position);
+
+            _rightHand._constraint.data.target.SetPositionAndRotation(_rightHand._constraint.data.tip.position,_rightHand._constraint.data.tip.rotation);
+
+            _interactionUi.SetActive(false);
+        }
     }
+
+    private void UpdateInteraction()
+    {
+    
+        float blendSpeed = 1f - Mathf.Exp(-10 * Time.deltaTime);
+
+        var data = _rightHand._constraint.data;
+
+        if (_interactionCollider == null) _isReturning = true;
+
+        if (!_isReturning)
+        {
+            Vector3 contactPoint = _interactionCollider.transform.TransformPoint(_interactionPoint);
+
+            Vector3 localContactPoint = transform.InverseTransformPoint(contactPoint);
+
+            _rightHand._targetLocalPosition = Vector3.Lerp(_rightHand._targetLocalPosition,localContactPoint,blendSpeed);
+
+            data.target.position = transform.TransformPoint(_rightHand._targetLocalPosition);
+
+            _rightHand._constraint.weight = Mathf.Lerp(_rightHand._constraint.weight,1f,blendSpeed);
+
+            if (Vector3.Distance(data.tip.position, contactPoint) < 0.03f)
+            {
+                _isReturning = true;
+                _activeInteractable.Interact();
+            }
+        }
+        else
+        {
+            _rightHand._constraint.weight = Mathf.Lerp(_rightHand._constraint.weight,0f,blendSpeed);
+
+            if (_rightHand._constraint.weight < 0.01f)
+            {
+                ReleaseArm(_rightHand);
+                _isInteracting = false;
+                _isReturning = false;
+                _activeInteractable = null;
+                _interactionCollider = null;
+            }
+        }
+    }
+
 
     private Quaternion GetContactRotation(ArmData arm, Vector3 normal, bool isHandrail)
     {
@@ -262,6 +364,7 @@ public class ProceduralArmIK : MonoBehaviour
     {
         ReleaseArm(_leftHand);
         ReleaseArm(_rightHand);
+        _interactAction?.action?.Disable();
     }
 
     private static void ReleaseArm(ArmData arm)
