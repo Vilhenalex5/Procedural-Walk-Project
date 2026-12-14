@@ -20,6 +20,7 @@ public class ProceduralArmIK : MonoBehaviour
         public Vector3 _targetPosition;
         public bool _hasTarget;
         public Vector3 _preparationOffset;
+        public Transform _palmPosition;
 
 
         public Vector3 _palmAxis = Vector3.forward;
@@ -122,9 +123,19 @@ public class ProceduralArmIK : MonoBehaviour
         {
 
             Vector3 contactPosition = hit.point + hit.normal * Mathf.Max(0f, _handOffset);
+
             float distance = Vector3.Distance(data.root.position, contactPosition);
 
-            float prepare = Mathf.InverseLerp(Mathf.Max(detectionDistance, reachDistance + 0.05f),reachDistance,distance);
+            if (isHandrail)
+            {
+                Vector3 wristToPalm = arm._palmPosition.position - data.tip.position;
+
+                contactPosition -= wristToPalm;
+            }
+
+            float preparationDistance = isHandrail ? reachDistance + 0.1f : Mathf.Max(detectionDistance, reachDistance + 0.05f);
+
+            float prepare = Mathf.InverseLerp(preparationDistance,reachDistance,distance);
 
             desiredWeight = Mathf.SmoothStep(0f, 1f, prepare);
 
@@ -217,7 +228,7 @@ public class ProceduralArmIK : MonoBehaviour
 
         float armLength = Vector3.Distance(_rightHand._constraint.data.root.position, _rightHand._constraint.data.mid.position) + Vector3.Distance(_rightHand._constraint.data.mid.position, _rightHand._constraint.data.tip.position);
 
-        float reachDistance = armLength;
+        float reachDistance = armLength * 0.9f;
 
         float blendSpeed = 1f - Mathf.Exp(-15 * Time.deltaTime);
 
@@ -239,14 +250,29 @@ public class ProceduralArmIK : MonoBehaviour
 
         bool canInteract = interactable != null;
 
-        
-        float distanceToInteractable = canInteract ? Vector3.Distance(_rightHand._constraint.data.root.position, interactionCollider.ClosestPoint(_rightHand._constraint.data.tip.position)) : 0f;
+        bool canReach = false;
+        Vector3 contactPoint = Vector3.zero;
 
-        bool canReach = canInteract && distanceToInteractable <= reachDistance;
+        if (canInteract)
+        {
+            Vector3 shoulderPosition = _rightHand._constraint.data.root.position;
 
+            Door detectedDoor = interactable as Door;
+            if(detectedDoor != null)
+            {
+                contactPoint = detectedDoor.DoorHandle.position;
+            }
+            else
+            {
+                contactPoint = interactionCollider.ClosestPoint(shoulderPosition);
+            }
+
+            canReach = Vector3.Distance(origin, contactPoint) <= _interactionDistance && Vector3.Distance(shoulderPosition, contactPoint) <= reachDistance;
+        }
         _interactionUi.SetActive(canReach);
 
         if (!canInteract ||_interactAction == null ||_interactAction.action == null) return;
+
         if (_interactAction.action.triggered && canReach)
         {
             _isInteracting = true;
@@ -254,9 +280,6 @@ public class ProceduralArmIK : MonoBehaviour
 
             _activeInteractable = interactable;
             _interactionCollider = interactionCollider;
-
-            
-            Vector3 contactPoint = interactionCollider.ClosestPoint(_rightHand._constraint.data.tip.position);
 
             _interactionPoint =interactionCollider.transform.InverseTransformPoint(contactPoint);
 
@@ -280,6 +303,15 @@ public class ProceduralArmIK : MonoBehaviour
         if (!_isReturning)
         {
             Vector3 contactPoint = _interactionCollider.transform.TransformPoint(_interactionPoint);
+            float armLength = Vector3.Distance(data.root.position, data.mid.position) + Vector3.Distance(data.mid.position, data.tip.position);
+
+            bool outsideArmReach = Vector3.Distance(data.root.position, contactPoint) > armLength;
+
+            if (outsideArmReach)
+            {
+                _isReturning = true;
+                return;
+            }
 
             Vector3 localContactPoint = transform.InverseTransformPoint(contactPoint);
 
@@ -325,7 +357,21 @@ public class ProceduralArmIK : MonoBehaviour
             palmAxis = Vector3.forward;
         }
 
+        //Vector3 referenceDirection = isHandrail ? transform.forward : transform.up;
         Vector3 fingerAxis = Vector3.ProjectOnPlane(arm._fingerAxis, palmAxis);
+
+        if (isHandrail)
+        {
+            Quaternion naturalRotation = transform.rotation * arm._preparationRotation;
+
+            Vector3 naturalPalmDirection = naturalRotation * palmAxis;
+
+            Vector3 contactPalmDirection = -normal.normalized;
+
+            Quaternion palmCorrection = Quaternion.FromToRotation(naturalPalmDirection,contactPalmDirection);
+
+            return palmCorrection * naturalRotation;
+        }
 
         if (fingerAxis.sqrMagnitude < 0.0001f)
         {
